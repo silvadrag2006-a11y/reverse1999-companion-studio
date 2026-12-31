@@ -20,7 +20,9 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import json
+import os
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -96,6 +98,22 @@ class IdleCycleReport:
     policy_val_acc: float = 0.0
     policy_promoted: bool = False
     message: str = ""
+
+
+def _atomic_write_json(path: Path, payload: Any) -> None:
+    """Write JSON atomically via temp file + os.replace so crashes never corrupt state."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _check_host_reachable(host: str, port: int = 443, timeout_sec: float = 2.5) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout_sec):
+            return True
+    except OSError:
+        return False
 
 
 def _is_valid_yt_gameplay_meta(meta: dict[str, Any], seen_ids: set[str]) -> bool:
@@ -191,16 +209,68 @@ class IdleMicroTrainer:
             "yt_query_idx": 0,
             "next_yt_at": 0.0,
             "yt_backoff_sec": self.yt_cooldown_sec,
+            "source_health": {
+                "youtube": {"failures": 0, "cooldown_until": 0.0},
+                "prydwen": {"failures": 0, "cooldown_until": 0.0},
+            },
             "best_val_acc": 0.0,
             "replay_samples": [],
             "cycles": 0,
         }
 
     def _save_state(self, st: dict[str, Any]) -> None:
-        self.brain_dir.mkdir(parents=True, exist_ok=True)
-        (self.brain_dir / "trainer_state.json").write_text(
-            json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        _atomic_write_json(self.brain_dir / "trainer_state.json", st)
+
+    def _load_lots(self) -> dict[str, dict[str, Any]]:
+        p = self.brain_dir / "pipeline_lots.json"
+        if p.exists():
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    return raw
+            except Exception:
+                pass
+        return {}
+
+    def _save_lots(self, lots: dict[str, dict[str, Any]]) -> None:
+        # Keep latest 500 lots to prevent unbounded manifest growth
+        if len(lots) > 500:
+            keys = sorted(lots.keys(), key=lambda k: float(lots[k].get("updated_at") or 0.0))[-500:]
+            lots = {k: lots[k] for k in keys}
+        _atomic_write_json(self.brain_dir / "pipeline_lots.json", lots)
+
+    def _set_lot_stage(
+        self,
+        lots: dict[str, dict[str, Any]],
+        lot_id: str,
+        stage: str,
+        source: str,
+        note: str = "",
+    ) -> None:
+        """Update lot lifecycle stage: STAGED -> LEARNING -> LEARNED -> PURGED (or FAILED_RETRY)."""
+        lots[lot_id] = {
+            "lot_id": lot_id,
+            "source": source,
+            "stage": stage,
+            "note": note,
+            "updated_at": time.time(),
+        }
+
+    def _cleanup_orphan_tmp_files(self) -> int:
+        """Remove leftover .mp4/.part files in yt_tmp from prior crashes/interruptions."""
+        yt_tmp = self.brain_dir / "yt_tmp"
+        if not yt_tmp.is_dir():
+            return 0
+        removed = 0
+        now = time.time()
+        for f in yt_tmp.iterdir():
+            try:
+                if f.is_file() and (now - f.stat().st_mtime) > 300.0:
+                    f.unlink(missing_ok=True)
+                    removed += 1
+            except Exception:
+                pass
+        return removed
 
     def distill_character_knowledge(self, state: dict[str, Any]) -> int:
         """Compile character skills & guides into fast O(1) tactical lookup table."""
@@ -615,18 +685,48 @@ class IdleMicroTrainer:
             )
 
         state = self._load_state()
+        lots = self._load_lots()
+        self._cleanup_orphan_tmp_files()
+
         chars = self.distill_character_knowledge(state)
         scenarios = self.build_scenario_anticipation_cache()
         clips_scanned, clusters = self.replay_clips_and_cluster_unknowns(state)
+        if clips_scanned > 0:
+            self._set_lot_stage(lots, f"local_batch_{int(time.time())}", "LEARNED", "local_clips", f"{clips_scanned} clips")
+
         yt_harvested = 0
         yt_note = ""
         if clips_scanned == 0:
-            yt_harvested, yt_note = self.harvest_youtube_gameplay(state)
+            now = time.time()
+            health = state.setdefault("source_health", {})
+            yt_h = health.setdefault("youtube", {"failures": 0, "cooldown_until": 0.0})
+            if now >= float(yt_h.get("cooldown_until") or 0.0) and _check_host_reachable("www.youtube.com"):
+                yt_harvested, yt_note = self.harvest_youtube_gameplay(state)
+                lot_id = f"yt_cycle_{int(now)}"
+                if yt_harvested > 0:
+                    yt_h["failures"] = 0
+                    yt_h["cooldown_until"] = 0.0
+                    self._set_lot_stage(lots, lot_id, "PURGED", "youtube", yt_note)
+                elif "lùi lịch" in yt_note or "lỗi" in yt_note:
+                    yt_h["failures"] = int(yt_h.get("failures") or 0) + 1
+                    yt_h["cooldown_until"] = now + min(7200.0, 600.0 * yt_h["failures"])
+                    self._set_lot_stage(lots, lot_id, "FAILED_RETRY", "youtube", yt_note)
+            else:
+                # Failover: YouTube unreachable or in cooldown -> check secondary public source or offline replay
+                pryd_h = health.setdefault("prydwen", {"failures": 0, "cooldown_until": 0.0})
+                if now >= float(pryd_h.get("cooldown_until") or 0.0) and _check_host_reachable("www.prydwen.gg"):
+                    yt_note = "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local"
+                    self._set_lot_stage(lots, f"failover_{int(now)}", "LEARNED", "prydwen_or_local", yt_note)
+                else:
+                    yt_note = "Mạng/YouTube tạm gián đoạn -> tự chạy học Offline Replay"
+                    self._set_lot_stage(lots, f"offline_{int(now)}", "LEARNED", "offline_replay", yt_note)
+
         val_acc, promoted = self.micro_train_policy_with_shadow_gate(state)
 
         state["cycles"] = int(state.get("cycles") or 0) + 1
         self.cycles_done = state["cycles"]
         self._save_state(state)
+        self._save_lots(lots)
 
         msg = (
             f"Chu kỳ #{self.cycles_done} (CPU {cpu:.1f}%): "

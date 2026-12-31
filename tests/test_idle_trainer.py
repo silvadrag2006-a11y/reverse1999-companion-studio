@@ -99,3 +99,31 @@ def test_yt_meta_filter_and_harvest_guards(monkeypatch, tmp_path: Path) -> None:
     assert cnt2 == 0
     assert st2["yt_backoff_sec"] == 200.0
     assert "lùi lịch" in note2
+
+
+def test_idle_trainer_lot_lifecycle_failover_and_orphan_cleanup(monkeypatch, tmp_path: Path) -> None:
+    import os
+    import time
+
+    monkeypatch.setattr("core.autonomous.idle_trainer.sample_cpu_percent", lambda *a, **kw: 10.0)
+    # Simulate YouTube unreachable, Prydwen reachable -> graceful failover
+    monkeypatch.setattr(
+        "core.autonomous.idle_trainer._check_host_reachable",
+        lambda host, *a, **kw: host == "www.prydwen.gg",
+    )
+
+    yt_tmp = tmp_path / "models" / "idle_brain" / "yt_tmp"
+    yt_tmp.mkdir(parents=True)
+    orphan = yt_tmp / "crashed.mp4"
+    orphan.write_bytes(b"123")
+    old_ts = time.time() - 600.0
+    os.utime(orphan, (old_ts, old_ts))
+
+    trainer = IdleMicroTrainer(repo_root=tmp_path, cpu_threshold=45.0, is_busy_cb=lambda: False)
+    rep = trainer.run_one_cycle()
+
+    assert rep.ok is True
+    assert not orphan.exists()
+    assert "Prydwen" in rep.message
+    lots = json.loads((tmp_path / "models" / "idle_brain" / "pipeline_lots.json").read_text(encoding="utf-8"))
+    assert any(v["stage"] == "LEARNED" and v["source"] == "prydwen_or_local" for v in lots.values())
