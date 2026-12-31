@@ -2815,10 +2815,13 @@ class Reverse1999StudioWindow(QMainWindow):
         self._append_log("INFO", "📸 Đang lưu ảnh sạch + chú thích BBox/Mũi tên & đẩy lên GitHub...")
 
         def _worker() -> None:
-            from core.autonomous.smart_snapshot import capture_and_archive_snapshot
+            try:
+                from core.autonomous.smart_snapshot import capture_and_archive_snapshot
 
-            res = capture_and_archive_snapshot(norm, ROOT_DIR, push_git=True, cleanup_local=True, annotation=ann)
-            self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
+                res = capture_and_archive_snapshot(norm, ROOT_DIR, push_git=True, cleanup_local=True, annotation=ann)
+                self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
+            except Exception as exc:
+                self._append_log("ERROR", f"📸 Snapshot lỗi không mong đợi: {exc}")
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -2838,10 +2841,19 @@ class Reverse1999StudioWindow(QMainWindow):
         self._append_log("INFO", f"🎬 Đang phân tích & đẩy clip '{clip_path.name}' lên GitHub...")
 
         def _worker() -> None:
-            from core.autonomous.smart_snapshot import archive_clip_to_github
+            try:
+                from core.autonomous.smart_snapshot import archive_clip_to_github
 
-            res = archive_clip_to_github(clip_path, ROOT_DIR, push_git=True, cleanup_local=True)
-            self._append_log("INFO" if res.ok else "ERROR", f"🎬 Clip [{res.phase}]: {res.message}")
+                res = archive_clip_to_github(
+                    clip_path,
+                    ROOT_DIR,
+                    push_git=True,
+                    cleanup_local=True,
+                    progress_cb=lambda m: self._append_log("INFO", m),
+                )
+                self._append_log("INFO" if res.ok else "ERROR", f"🎬 Clip [{res.phase}]: {res.message}")
+            except Exception as exc:
+                self._append_log("ERROR", f"🎬 Clip lỗi không mong đợi: {exc}")
 
         threading.Thread(target=_worker, daemon=True).start()
 

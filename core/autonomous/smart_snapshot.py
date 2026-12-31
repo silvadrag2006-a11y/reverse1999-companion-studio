@@ -60,16 +60,26 @@ def build_smart_snapshot_name(
     return phase, f"{ts}_{stem}.png"
 
 
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=45,
-    )
+def _run_git(args: list[str], cwd: Path, timeout_s: int | None = None) -> subprocess.CompletedProcess[str]:
+    if timeout_s is None:
+        timeout_s = 300 if (args and args[0] == "push") else 60
+    try:
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            args,
+            124,
+            stdout="",
+            stderr=f"Git lệnh '{' '.join(args[:2])}' quá thời gian ({timeout_s}s).",
+        )
 
 
 def _diagnose_git_auth_error(stderr: str, repo_dir: Path) -> str:
@@ -168,7 +178,7 @@ def capture_and_archive_snapshot(
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 
-def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 40.0) -> list[Path]:
+def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 35.0) -> list[Path]:
     """Split a large MP4 into sequential part_NNN.mp4 chunks each <= max_chunk_mb."""
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
@@ -176,6 +186,8 @@ def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 40.0)
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 15.0)
     if fps <= 0:
         fps = 15.0
+    stride = 2 if fps >= 20.0 else 1
+    out_fps = fps / stride
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1280)
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 720)
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
@@ -184,7 +196,8 @@ def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 40.0)
     chunks: list[Path] = []
     part_idx = 1
     part_path = out_dir / f"part_{part_idx:03d}.mp4"
-    writer = cv2.VideoWriter(str(part_path), fourcc, fps, (w, h))
+    writer = cv2.VideoWriter(str(part_path), fourcc, out_fps, (w, h))
+    frames_read = 0
     frames_in_part = 0
 
     try:
@@ -192,16 +205,19 @@ def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 40.0)
             ok, frame = cap.read()
             if not ok or frame is None:
                 break
+            frames_read += 1
+            if (frames_read - 1) % stride != 0:
+                continue
             writer.write(frame)
             frames_in_part += 1
-            if frames_in_part % 30 == 0 and part_path.exists():
+            if frames_in_part % 20 == 0 and part_path.exists():
                 cur_mb = part_path.stat().st_size / (1024 * 1024)
                 if cur_mb >= max_chunk_mb:
                     writer.release()
                     chunks.append(part_path)
                     part_idx += 1
                     part_path = out_dir / f"part_{part_idx:03d}.mp4"
-                    writer = cv2.VideoWriter(str(part_path), fourcc, fps, (w, h))
+                    writer = cv2.VideoWriter(str(part_path), fourcc, out_fps, (w, h))
                     frames_in_part = 0
     finally:
         writer.release()
@@ -221,6 +237,7 @@ def archive_clip_to_github(
     push_git: bool = True,
     cleanup_local: bool = True,
     max_mb: float = 90.0,
+    progress_cb: Any | None = None,
 ) -> SnapshotResult:
     """Analyze a recorded .mp4 clip, auto-split into a subfolder if > max_mb, push to GitHub, and delete local."""
     import shutil
@@ -281,7 +298,9 @@ def archive_clip_to_github(
 
     # Large clip (> max_mb): split into smaller chunks inside a dedicated subfolder
     clip_folder = base_dir / Path(clip_name).stem
-    chunk_limit = min(40.0, max_mb * 0.45)
+    chunk_limit = min(35.0, max_mb * 0.45)
+    if progress_cb:
+        progress_cb(f"✂️ Clip '{src.name}' nặng {size_mb:.1f} MB — đang cắt nhỏ vào '{clip_folder.name}/'...")
     chunks = _split_video_to_chunks(src, clip_folder, max_chunk_mb=chunk_limit)
     if not chunks:
         return SnapshotResult(False, phase, src, False, False, f"Không thể cắt nhỏ clip '{src.name}' ({size_mb:.1f} MB).")
@@ -298,21 +317,10 @@ def archive_clip_to_github(
 
     all_cleaned = True
     for idx, chunk in enumerate(chunks, start=1):
-        batch = [chunk]
-        try:
-            from .auto_annotator import annotate_video_clip
-
-            ann_chunk = chunk.with_name(f"{chunk.stem}_annotated.mp4")
-            if annotate_video_clip(chunk, ann_chunk, ocr_engine=None, sample_every_n=12) > 0:
-                if (chunk.stat().st_size + ann_chunk.stat().st_size) / (1024 * 1024) <= max_mb:
-                    batch.append(ann_chunk)
-                else:
-                    ann_chunk.unlink(missing_ok=True)
-        except Exception:
-            pass
-
+        if progress_cb:
+            progress_cb(f"☁️ Đang đẩy phần {idx}/{len(chunks)} ({chunk.name}) lên GitHub...")
         pushed, cleaned, msg = push_snapshot_to_github(
-            batch,
+            [chunk],
             repo_dir,
             f"clip:{phase} ({idx}/{len(chunks)})",
             cleanup_local=cleanup_local,
