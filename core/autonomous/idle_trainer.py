@@ -216,13 +216,43 @@ class IdleMicroTrainer:
         return self._thread is not None and self._thread.is_alive()
 
     def _log(self, level: str, msg: str) -> None:
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        line = f"[{ts}] [{level}] {msg}"
+        try:
+            log_path = self.repo_root / "logs" / "idle_trainer.log"
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            if log_path.exists() and log_path.stat().st_size > 2 * 1024 * 1024:
+                bak = log_path.with_suffix(".log.1")
+                bak.unlink(missing_ok=True)
+                os.replace(log_path, bak)
+            with log_path.open("a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except Exception:
+            pass
         if self._on_log is not None:
             self._on_log(level, msg)
+
+    def _write_heartbeat(self, status: str, note: str = "") -> None:
+        try:
+            _atomic_write_json(
+                self.brain_dir / "heartbeat.json",
+                {
+                    "ts": time.time(),
+                    "iso": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "pid": os.getpid(),
+                    "status": status,
+                    "cycles_done": self.cycles_done,
+                    "note": note[:200],
+                },
+            )
+        except Exception:
+            pass
 
     def start(self) -> None:
         if self.is_running:
             return
         self._stop_ev.clear()
+        self._write_heartbeat("STARTING", "IdleMicroTrainer starting")
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
         self._log("INFO", f"🌙 Idle Micro-Trainer đã bật (ngưỡng nhường CPU >= {self.cpu_threshold:.0f}%).")
@@ -232,6 +262,7 @@ class IdleMicroTrainer:
         if self._thread is not None:
             self._thread.join(timeout=2.0)
             self._thread = None
+        self._write_heartbeat("STOPPED", "IdleMicroTrainer stopped")
         self._log("INFO", "🌙 Đã tắt Idle Micro-Trainer.")
 
     def _should_yield(self) -> tuple[bool, float, str]:
@@ -766,12 +797,14 @@ class IdleMicroTrainer:
         """Execute a single idle micro-training cycle (yields immediately if system is busy)."""
         yield_now, cpu, reason = self._should_yield()
         if yield_now:
+            self._write_heartbeat("PAUSED", reason)
             return IdleCycleReport(
                 ok=True,
                 paused=True,
                 cpu_percent=cpu,
                 message=f"Tạm nhường tài nguyên: {reason}",
             )
+        self._write_heartbeat("RUNNING", f"CPU {cpu:.1f}%")
 
         state = self._load_state()
         lots = self._load_lots()
@@ -824,6 +857,7 @@ class IdleMicroTrainer:
             + (f" | {yt_note}" if yt_note else "")
             + (" [ĐÃ NÂNG CẤP]" if promoted else "")
         )
+        self._write_heartbeat("IDLE_OK", msg)
         return IdleCycleReport(
             ok=True,
             paused=False,

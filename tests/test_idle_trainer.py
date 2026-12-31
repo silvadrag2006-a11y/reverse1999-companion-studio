@@ -68,6 +68,9 @@ def test_idle_trainer_distills_knowledge_clips_and_gates_policy(monkeypatch, tmp
     assert (tmp_path / "models" / "idle_brain" / "character_tactics.json").is_file()
     assert (tmp_path / "models" / "idle_brain" / "scenario_cache.json").is_file()
     assert (tmp_path / "models" / "idle_brain" / "idle_policy_nn.json").is_file()
+    assert (tmp_path / "models" / "idle_brain" / "heartbeat.json").is_file()
+    trainer._log("INFO", "heartbeat check")
+    assert (tmp_path / "logs" / "idle_trainer.log").is_file()
 
 
 def test_yt_meta_filter_and_harvest_guards(monkeypatch, tmp_path: Path) -> None:
