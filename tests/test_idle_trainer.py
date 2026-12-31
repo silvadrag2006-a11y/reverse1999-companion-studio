@@ -87,7 +87,7 @@ def test_yt_meta_filter_and_harvest_guards(monkeypatch, tmp_path: Path) -> None:
     st = trainer._load_state()
     cnt, note = trainer.harvest_youtube_gameplay(st)
     assert cnt == 0
-    assert "ổ cứng" in note
+    assert "ổ chứa" in note
 
     # Rate-limit backoff when yt-dlp search fails
     import subprocess

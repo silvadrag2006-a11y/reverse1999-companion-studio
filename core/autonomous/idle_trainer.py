@@ -193,7 +193,7 @@ class IdleMicroTrainer:
         cycle_sleep_sec: float = 120.0,
         enable_youtube: bool = True,
         yt_cooldown_sec: float = 900.0,
-        min_free_gb: float = 5.0,
+        min_free_gb: float = 2.0,
         is_busy_cb: Callable[[], bool] | None = None,
         on_log: Callable[[str, str], None] | None = None,
     ) -> None:
@@ -345,9 +345,19 @@ class IdleMicroTrainer:
             "updated_at": time.time(),
         }
 
+    def _get_yt_tmp_dir(self) -> Path:
+        """Prefer D:\\r1999_idle_tmp when D: exists (only when repo is not a pytest temp dir)."""
+        if Path(r"D:\\").is_dir() and "pytest" not in str(self.repo_root).lower():
+            d_tmp = Path(r"D:\r1999_idle_tmp")
+            d_tmp.mkdir(parents=True, exist_ok=True)
+            return d_tmp
+        yt_tmp = self.brain_dir / "yt_tmp"
+        yt_tmp.mkdir(parents=True, exist_ok=True)
+        return yt_tmp
+
     def _cleanup_orphan_tmp_files(self) -> int:
         """Remove leftover .mp4/.part files in yt_tmp from prior crashes/interruptions."""
-        yt_tmp = self.brain_dir / "yt_tmp"
+        yt_tmp = self._get_yt_tmp_dir()
         if not yt_tmp.is_dir():
             return 0
         removed = 0
@@ -584,11 +594,12 @@ class IdleMicroTrainer:
         if now < float(state.get("next_yt_at") or 0.0):
             return 0, ""
 
+        yt_tmp = self._get_yt_tmp_dir()
         try:
-            free_gb = shutil.disk_usage(self.repo_root).free / (1024 ** 3)
+            free_gb = shutil.disk_usage(yt_tmp).free / (1024 ** 3)
             if free_gb < self.min_free_gb:
                 state["next_yt_at"] = now + self.yt_cooldown_sec
-                return 0, f"Bỏ qua YouTube vì ổ cứng còn {free_gb:.1f} GB (< {self.min_free_gb:.0f} GB)"
+                return 0, f"Bỏ qua YouTube vì ổ chứa '{yt_tmp}' còn {free_gb:.1f} GB (< {self.min_free_gb:.1f} GB)"
         except Exception:
             pass
 
@@ -644,8 +655,6 @@ class IdleMicroTrainer:
         seen_ids.add(vid)
         state["seen_yt_ids"] = sorted(seen_ids)[-1000:]
 
-        yt_tmp = self.brain_dir / "yt_tmp"
-        yt_tmp.mkdir(parents=True, exist_ok=True)
         out_mp4 = yt_tmp / f"{vid}.mp4"
         url = f"https://www.youtube.com/watch?v={vid}"
 
@@ -654,8 +663,8 @@ class IdleMicroTrainer:
                 [
                     sys.executable, "-m", "yt_dlp",
                     "--no-playlist",
-                    "-f", "best[height<=480][ext=mp4]/worst[ext=mp4]",
-                    "--max-filesize", "80M",
+                    "-f", "best[height<=360][ext=mp4]/worst[ext=mp4]",
+                    "--max-filesize", "45M",
                     "-o", str(out_mp4),
                     url,
                 ],
