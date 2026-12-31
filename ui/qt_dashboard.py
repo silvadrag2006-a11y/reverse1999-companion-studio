@@ -194,6 +194,16 @@ class Reverse1999StudioWindow(QMainWindow):
         self._item_icon_labels: dict[str, list[QLabel]] = {}
         self._bridge = _Bridge()
 
+        from core.autonomous.idle_trainer import IdleMicroTrainer
+
+        self.idle_trainer = IdleMicroTrainer(
+            repo_root=ROOT_DIR,
+            cpu_threshold=45.0,
+            cycle_sleep_sec=120.0,
+            is_busy_cb=lambda: self.auto_player.is_running or self.recorder.is_recording,
+            on_log=lambda lvl, msg: self._append_log(lvl, msg),
+        )
+
         self._build_ui()
         self._connect_signals()
         self._refresh_arcanists()
@@ -289,6 +299,11 @@ class Reverse1999StudioWindow(QMainWindow):
         self.btn_clip_git.setToolTip("Đẩy clip vừa quay lên GitHub (tự đặt tên theo ngữ cảnh) & dọn bản local")
         self.btn_clip_git.clicked.connect(self._archive_latest_clip_to_git)
         rib_lay.addWidget(self.btn_clip_git)
+
+        self.btn_idle_train = QPushButton("🌙 Idle Train")
+        self.btn_idle_train.setToolTip("Treo học ngầm lúc rảnh (tự nhường CPU >= 45% hoặc khi đang Auto Play/Rec)")
+        self.btn_idle_train.clicked.connect(self._toggle_idle_trainer)
+        rib_lay.addWidget(self.btn_idle_train)
 
         self.btn_f8 = QPushButton("⛔ F8 STOP")
         self.btn_f8.setObjectName("DangerButton")
@@ -2888,6 +2903,18 @@ class Reverse1999StudioWindow(QMainWindow):
 
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _toggle_idle_trainer(self) -> None:
+        if self.idle_trainer.is_running:
+            self.idle_trainer.stop()
+            self.btn_idle_train.setText("🌙 Idle Train")
+            self.btn_idle_train.setObjectName("")
+        else:
+            self.idle_trainer.start()
+            self.btn_idle_train.setText("🌙 Idle: ON")
+            self.btn_idle_train.setObjectName("GreenButton")
+        self.btn_idle_train.style().unpolish(self.btn_idle_train)
+        self.btn_idle_train.style().polish(self.btn_idle_train)
+
     def _open_recordings_dir(self) -> None:
         rec_dir = self._get_recordings_dir()
         rec_dir.mkdir(parents=True, exist_ok=True)
@@ -2895,6 +2922,8 @@ class Reverse1999StudioWindow(QMainWindow):
             os.startfile(str(rec_dir))  # type: ignore[attr-defined]
 
     def closeEvent(self, event: Any) -> None:
+        if getattr(self, "idle_trainer", None) is not None and self.idle_trainer.is_running:
+            self.idle_trainer.stop()
         for t in (
             self._telemetry_timer,
             self._badge_timer,
