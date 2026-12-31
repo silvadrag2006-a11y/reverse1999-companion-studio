@@ -643,6 +643,9 @@ class Reverse1999AutoPlayer:
         self.battle_ai = CardBattleAI()
         self.brain = MultiLayerDecisionBrain(self.game_dir / "knowledge" / "decision_brain_mlp.json")
         self.constraint_mem = ConstraintMemory(self.game_dir / "knowledge" / "constraint_memory.json")
+        self.idle_tactics: dict[str, dict[str, Any]] = {}
+        self.idle_scenarios: dict[str, dict[str, Any]] = {}
+        self._load_idle_brain_knowledge()
 
         self._stop_ev = threading.Event()
         self._pause_ev = threading.Event()
@@ -650,6 +653,22 @@ class Reverse1999AutoPlayer:
         self._status = "IDLE"
         self._runs_done = 0
         self._last_screen = "-"
+
+    def _load_idle_brain_knowledge(self) -> None:
+        """Load distilled character tactics & scenario cache produced by IdleMicroTrainer."""
+        brain_dir = self.game_dir.parent.parent / "models" / "idle_brain"
+        tactics_p = brain_dir / "character_tactics.json"
+        if tactics_p.is_file():
+            try:
+                self.idle_tactics = json.loads(tactics_p.read_text(encoding="utf-8")).get("characters", {})
+            except Exception:
+                pass
+        scen_p = brain_dir / "scenario_cache.json"
+        if scen_p.is_file():
+            try:
+                self.idle_scenarios = json.loads(scen_p.read_text(encoding="utf-8")).get("scenarios", {})
+            except Exception:
+                pass
 
     @property
     def is_running(self) -> bool:
@@ -683,6 +702,9 @@ class Reverse1999AutoPlayer:
     def start(self, config: AutoPlayConfig) -> None:
         if self.is_running:
             return
+        self._load_idle_brain_knowledge()
+        if self.brain.weights_path and self.brain.weights_path.exists():
+            self.brain.load(self.brain.weights_path)
         self.config = config
         self._runs_done = 0
         self._last_screen = "-"

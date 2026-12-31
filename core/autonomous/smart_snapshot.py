@@ -128,6 +128,8 @@ def _save_replay_digest_before_cleanup(
 
 
 def _extract_clip_digest(mp4_path: Path, max_samples: int = 16) -> list[dict[str, Any]]:
+    from .idle_trainer import extract_hud_state_features
+
     cap = cv2.VideoCapture(str(mp4_path))
     if not cap.isOpened():
         return []
@@ -142,13 +144,13 @@ def _extract_clip_digest(mp4_path: Path, max_samples: int = 16) -> list[dict[str
             if not ok or frame is None:
                 break
             if idx % step == 0:
-                small = cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA)
+                norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+                small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
                 gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
                 if prev_gray is not None:
                     delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
-                    vec = [round(float(v), 4) for v in (gray[:1, :14].flatten() / 255.0)]
-                    if len(vec) == 14:
-                        out.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
+                    vec = extract_hud_state_features(norm, delta=delta)
+                    out.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
                 prev_gray = gray
             idx += 1
     finally:
@@ -243,15 +245,15 @@ def capture_and_archive_snapshot(
 
     pushed, cleaned, msg = push_snapshot_to_github(files, repo_dir, phase, cleanup_local=cleanup_local)
     if pushed and cleaned:
-        small = cv2.cvtColor(cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
-        vec = [round(float(v), 4) for v in (small[:1, :14].flatten() / 255.0)]
-        if len(vec) == 14:
-            _save_replay_digest_before_cleanup(
-                repo_dir,
-                dest.name,
-                phase,
-                [{"x": vec, "y": 1.0 if (ann.boxes or ann.arrows) else 0.0}],
-            )
+        from .idle_trainer import extract_hud_state_features
+
+        vec = extract_hud_state_features(norm, delta=12.0 if (ann.boxes or ann.arrows) else 0.0)
+        _save_replay_digest_before_cleanup(
+            repo_dir,
+            dest.name,
+            phase,
+            [{"x": vec, "y": 1.0 if (ann.boxes or ann.arrows) else 0.0}],
+        )
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 

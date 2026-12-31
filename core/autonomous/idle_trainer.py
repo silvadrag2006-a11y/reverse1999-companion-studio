@@ -37,6 +37,7 @@ import numpy as np
 
 from .action_policy_nn import FEATURE_DIM, ActionPolicyNN
 from .card_vision import detect_hand_cards
+from .decision_core import FEATURE_DIM as BRAIN_FEATURE_DIM, MultiLayerDecisionBrain
 from .ui_graph import compute_dhash, hamming_distance
 
 _NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
@@ -114,6 +115,57 @@ def _check_host_reachable(host: str, port: int = 443, timeout_sec: float = 2.5) 
             return True
     except OSError:
         return False
+
+
+def extract_hud_state_features(norm_bgr: np.ndarray, delta: float = 0.0, hand_count: int | None = None) -> list[float]:
+    """Extract 14 meaningful HUD/combat features (cards bar, boss HP, Bloodtithe, battlefield, motion)."""
+    if norm_bgr is None or norm_bgr.size == 0:
+        return [0.0] * FEATURE_DIM
+    if norm_bgr.shape[1] != 1280 or norm_bgr.shape[0] != 720:
+        norm_bgr = cv2.resize(norm_bgr, (1280, 720), interpolation=cv2.INTER_AREA)
+    if hand_count is None:
+        try:
+            hand_count = len(detect_hand_cards(norm_bgr))
+        except Exception:
+            hand_count = 0
+
+    hsv = cv2.cvtColor(norm_bgr, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(norm_bgr, cv2.COLOR_BGR2GRAY)
+
+    # Bottom card bar (y=554..691, x=179..1126)
+    bot_g = gray[554:691, 179:1126]
+    bot_mean = float(np.mean(bot_g)) / 255.0
+    bot_std = min(1.0, float(np.std(bot_g)) / 80.0)
+    bot_edge = min(1.0, float(np.mean(np.abs(np.diff(bot_g.astype(np.float32), axis=1)))) / 25.0)
+
+    # Boss / enemy HP bar area (y=30..200, x=250..900)
+    top_h = hsv[30:200, 250:900]
+    top_val = float(np.mean(top_h[:, :, 2])) / 255.0
+    top_sat = float(np.mean(top_h[:, :, 1])) / 255.0
+    top_std = min(1.0, float(np.std(top_h[:, :, 2])) / 80.0)
+
+    # Bloodtithe / right HUD (y=250..490, x=920..1230)
+    bt_bgr = norm_bgr[250:490, 920:1230]
+    bt_hsv = hsv[250:490, 920:1230]
+    bt_red = float(np.mean(bt_bgr[:, :, 2])) / 255.0
+    bt_sat = float(np.mean(bt_hsv[:, :, 1])) / 255.0
+    bt_val = float(np.mean(bt_hsv[:, :, 2])) / 255.0
+
+    # Center battlefield (y=216..518, x=128..1152)
+    mid_h = hsv[216:518, 128:1152]
+    mid_sat = float(np.mean(mid_h[:, :, 1])) / 255.0
+    mid_val = float(np.mean(mid_h[:, :, 2])) / 255.0
+    mid_std = min(1.0, float(np.std(mid_h[:, :, 2])) / 80.0)
+
+    feats = [
+        min(1.0, float(hand_count) / 8.0),
+        bot_mean, bot_std, bot_edge,
+        top_val, top_sat, top_std,
+        bt_red, bt_sat, bt_val,
+        mid_sat, mid_val, mid_std,
+        min(1.0, float(delta) / 40.0),
+    ]
+    return [round(float(v), 4) for v in feats]
 
 
 def _is_valid_yt_gameplay_meta(meta: dict[str, Any], seen_ids: set[str]) -> bool:
@@ -429,14 +481,14 @@ class IdleMicroTrainer:
                 if not ok or frame is None:
                     break
                 if idx % step == 0:
-                    small = cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA)
+                    norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+                    small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
                     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
                     if prev_gray is not None:
                         delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
                         reward = 1.0 if delta >= 8.0 else 0.0
-                        vec = [round(float(v), 4) for v in (gray[:1, :FEATURE_DIM].flatten() / 255.0)]
-                        if len(vec) == FEATURE_DIM:
-                            replay_buf.append({"x": vec, "y": reward})
+                        vec = extract_hud_state_features(norm, delta=delta)
+                        replay_buf.append({"x": vec, "y": reward})
                     prev_gray = gray
                 idx += 1
             cap.release()
@@ -583,10 +635,11 @@ class IdleMicroTrainer:
                 state["next_yt_at"] = now + backoff
                 return 0, f"Không tải được YT {vid} (tự lùi lịch)"
 
-            # Visual Gameplay Gate + transition extraction
+            # Visual Gameplay Gate + transition extraction + clean keyframe saving
             cap = cv2.VideoCapture(str(out_mp4))
             replay_buf: list[dict[str, Any]] = list(state.get("replay_samples") or [])
             new_samples: list[dict[str, Any]] = []
+            saved_keyframes: list[np.ndarray] = []
             gameplay_hits = 0
             checked = 0
             if cap.isOpened():
@@ -600,17 +653,19 @@ class IdleMicroTrainer:
                         break
                     if idx % step == 0:
                         norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+                        hand_n = len(detect_hand_cards(norm))
                         if checked < 8:
                             checked += 1
-                            if detect_hand_cards(norm):
+                            if hand_n > 0:
                                 gameplay_hits += 1
+                                if len(saved_keyframes) < 3:
+                                    saved_keyframes.append(norm)
                         small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
                         gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
                         if prev_gray is not None:
                             delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
-                            vec = [round(float(v), 4) for v in (gray[:1, :FEATURE_DIM].flatten() / 255.0)]
-                            if len(vec) == FEATURE_DIM:
-                                new_samples.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
+                            vec = extract_hud_state_features(norm, delta=delta, hand_count=hand_n)
+                            new_samples.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
                         prev_gray = gray
                     idx += 1
                 cap.release()
@@ -618,6 +673,14 @@ class IdleMicroTrainer:
             if checked > 0 and (gameplay_hits / float(checked)) < 0.25:
                 state["next_yt_at"] = now + self.yt_cooldown_sec
                 return 0, f"Bỏ qua YT '{chosen.get('title', vid)[:35]}' (không phải gameplay)"
+
+            if saved_keyframes:
+                kf_dir = self.repo_root / "datasets" / "cv_classifier" / "yt_frames"
+                kf_dir.mkdir(parents=True, exist_ok=True)
+                existing_kf = len(list(kf_dir.glob("*.jpg")))
+                if existing_kf < 300:
+                    for ki, kf in enumerate(saved_keyframes):
+                        cv2.imwrite(str(kf_dir / f"yt_{vid}_{ki}.jpg"), kf, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
             replay_buf.extend(new_samples)
             state["replay_samples"] = replay_buf[-600:]
@@ -631,14 +694,27 @@ class IdleMicroTrainer:
             out_mp4.unlink(missing_ok=True)
 
     def micro_train_policy_with_shadow_gate(self, state: dict[str, Any]) -> tuple[float, bool]:
-        """Train ActionPolicyNN on Replay Buffer; promote only if val_acc >= best_val_acc."""
+        """Train ActionPolicyNN + MultiLayerDecisionBrain using a locked Golden Benchmark."""
         samples = state.get("replay_samples") or []
         if len(samples) < 12:
             return float(state.get("best_val_acc") or 0.0), False
 
-        split = max(4, int(len(samples) * 0.8))
-        train_set = samples[:split]
-        val_set = samples[split:]
+        # Lock a fixed Golden Benchmark once (>= 4 samples) so accuracy comparisons never drift
+        golden_path = self.brain_dir / "golden_val.json"
+        if golden_path.is_file():
+            try:
+                val_set = json.loads(golden_path.read_text(encoding="utf-8"))
+                train_set = samples
+            except Exception:
+                val_set = []
+                train_set = samples
+        else:
+            split = max(4, int(len(samples) * 0.8))
+            train_set = samples[:split]
+            val_set = samples[split:]
+            if len(val_set) >= 4:
+                _atomic_write_json(golden_path, val_set)
+
         if not val_set:
             return float(state.get("best_val_acc") or 0.0), False
 
@@ -653,7 +729,7 @@ class IdleMicroTrainer:
                     continue
                 nn.update(x, float(s["y"]))
 
-        # Shadow Benchmark Gate on validation slice
+        # Shadow Benchmark Gate on fixed Golden Benchmark
         correct = 0
         total = 0
         for s in val_set:
@@ -670,6 +746,19 @@ class IdleMicroTrainer:
         if val_acc >= prev_best:
             nn.save(policy_path)
             state["best_val_acc"] = val_acc
+            # Also gently update MultiLayerDecisionBrain used by AutoPlay
+            brain_path = self.repo_root / "games" / "reverse_1999" / "knowledge" / "decision_brain_mlp.json"
+            if brain_path.parent.is_dir():
+                brain = MultiLayerDecisionBrain(brain_path)
+                for s in train_set[-32:]:
+                    x14 = np.asarray(s["x"], dtype=np.float32)
+                    if x14.shape != (FEATURE_DIM,):
+                        continue
+                    x24 = np.zeros(BRAIN_FEATURE_DIM, dtype=np.float32)
+                    x24[:FEATURE_DIM] = x14
+                    x24[23] = 1.0
+                    brain.update_feedback(x24, float(s["y"]), lr=0.01)
+                brain.save(brain_path)
             return val_acc, True
         return val_acc, False
 
@@ -758,3 +847,31 @@ class IdleMicroTrainer:
                 self._log("ERROR", f"🌙 [Idle] Lỗi chu kỳ học ngầm: {exc}")
             # Interruptible sleep so stop() returns immediately
             self._stop_ev.wait(timeout=self.cycle_sleep_sec)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Standalone Idle Micro-Trainer (no GUI required)")
+    parser.add_argument("--once", action="store_true", help="Run one cycle and exit")
+    parser.add_argument("--cpu", type=float, default=45.0, help="CPU yield threshold percent")
+    parser.add_argument("--sleep", type=float, default=120.0, help="Seconds between cycles")
+    args = parser.parse_args()
+
+    repo = Path(__file__).resolve().parent.parent.parent
+    trainer = IdleMicroTrainer(
+        repo_root=repo,
+        cpu_threshold=args.cpu,
+        cycle_sleep_sec=args.sleep,
+        on_log=lambda lvl, msg: print(f"[{lvl}] {msg}", flush=True),
+    )
+    if args.once:
+        rep = trainer.run_one_cycle()
+        print(rep.message, flush=True)
+    else:
+        trainer.start()
+        try:
+            while trainer.is_running:
+                time.sleep(1.0)
+        except KeyboardInterrupt:
+            trainer.stop()
