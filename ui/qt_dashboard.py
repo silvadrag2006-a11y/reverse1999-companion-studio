@@ -337,21 +337,6 @@ class Reverse1999StudioWindow(QMainWindow):
         splitter.setStretchFactor(1, 1)
         root_lay.addWidget(splitter, 1)
 
-        # 3. Footer Bar
-        footer = QFrame()
-        footer.setObjectName("FooterBar")
-        f_lay = QHBoxLayout(footer)
-        f_lay.setContentsMargins(10, 4, 10, 4)
-        hint = QLabel("HOTKEYS:  F6 Pause/Resume  •  F7 Stop Clean  •  F8 Emergency Stop (không tắt game)")
-        hint.setObjectName("MutedText")
-        f_lay.addWidget(hint)
-        f_lay.addStretch(1)
-        dry_on = bool(self.settings.get("safety", {}).get("dry_run", True))
-        dry_lbl = QLabel("DRY-RUN: ON" if dry_on else "LIVE MODE")
-        dry_lbl.setObjectName("BadgeGreen" if dry_on else "BadgeRed")
-        f_lay.addWidget(dry_lbl)
-        root_lay.addWidget(footer)
-
     def _build_grimoire_tab(self) -> QWidget:
         tab = QWidget()
         lay = QVBoxLayout(tab)
