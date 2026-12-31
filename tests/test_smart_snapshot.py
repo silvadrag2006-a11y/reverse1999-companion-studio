@@ -102,3 +102,47 @@ def test_archive_clip_to_github_and_cleanup(monkeypatch, tmp_path: Path) -> None
     assert res.cleaned_local is True
     assert not clip.exists()
     assert not list((repo / "datasets").rglob("*.mp4"))
+
+
+def test_archive_large_clip_auto_splits_into_subfolder(monkeypatch, tmp_path: Path) -> None:
+    import cv2
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    clip = tmp_path / "rec_large.mp4"
+    writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), 15.0, (640, 360))
+    rng = np.random.default_rng(42)
+    for _ in range(45):
+        frame = rng.integers(0, 255, (360, 640, 3), dtype=np.uint8)
+        writer.write(frame)
+    writer.release()
+
+    class _FakeOcr:
+        def read_boxes(self, _bgr):
+            return [((40, 40, 160, 70), "Round: 3/20", 0.95)]
+
+    git_added: list[str] = []
+
+    def fake_git(args, cwd):
+        if args and args[0] == "add":
+            git_added.extend(args[1:])
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr("core.autonomous.smart_snapshot._run_git", fake_git)
+
+    res = archive_clip_to_github(
+        clip,
+        repo,
+        ocr_engine=_FakeOcr(),
+        push_git=True,
+        cleanup_local=True,
+        max_mb=0.001,
+    )
+    assert res.ok is True
+    assert res.pushed_to_git is True
+    assert res.cleaned_local is True
+    assert "phần" in res.message
+    assert any("part_001.mp4" in p for p in git_added)
+    assert any("part_002.mp4" in p for p in git_added)
+    assert not clip.exists()
+    assert not list((repo / "datasets").rglob("*.mp4"))

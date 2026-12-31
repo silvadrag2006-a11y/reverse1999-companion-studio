@@ -168,6 +168,52 @@ def capture_and_archive_snapshot(
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 
+def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 40.0) -> list[Path]:
+    """Split a large MP4 into sequential part_NNN.mp4 chunks each <= max_chunk_mb."""
+    cap = cv2.VideoCapture(str(src))
+    if not cap.isOpened():
+        return []
+    fps = float(cap.get(cv2.CAP_PROP_FPS) or 15.0)
+    if fps <= 0:
+        fps = 15.0
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1280)
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 720)
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    chunks: list[Path] = []
+    part_idx = 1
+    part_path = out_dir / f"part_{part_idx:03d}.mp4"
+    writer = cv2.VideoWriter(str(part_path), fourcc, fps, (w, h))
+    frames_in_part = 0
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                break
+            writer.write(frame)
+            frames_in_part += 1
+            if frames_in_part % 30 == 0 and part_path.exists():
+                cur_mb = part_path.stat().st_size / (1024 * 1024)
+                if cur_mb >= max_chunk_mb:
+                    writer.release()
+                    chunks.append(part_path)
+                    part_idx += 1
+                    part_path = out_dir / f"part_{part_idx:03d}.mp4"
+                    writer = cv2.VideoWriter(str(part_path), fourcc, fps, (w, h))
+                    frames_in_part = 0
+    finally:
+        writer.release()
+        cap.release()
+
+    if frames_in_part > 0 and part_path.exists() and part_path.stat().st_size > 0:
+        chunks.append(part_path)
+    elif part_path.exists() and frames_in_part == 0:
+        part_path.unlink(missing_ok=True)
+    return chunks
+
+
 def archive_clip_to_github(
     clip_path: Path,
     repo_dir: Path,
@@ -176,23 +222,12 @@ def archive_clip_to_github(
     cleanup_local: bool = True,
     max_mb: float = 90.0,
 ) -> SnapshotResult:
-    """Analyze a recorded .mp4 clip, give it a smart context filename, push to GitHub, and delete local."""
+    """Analyze a recorded .mp4 clip, auto-split into a subfolder if > max_mb, push to GitHub, and delete local."""
     import shutil
 
     src = Path(clip_path)
     if not src.exists() or not src.is_file():
         return SnapshotResult(False, "unknown", None, False, False, f"Không tìm thấy clip: {src}")
-
-    size_mb = src.stat().st_size / (1024 * 1024)
-    if size_mb > max_mb:
-        return SnapshotResult(
-            False,
-            "unknown",
-            src,
-            False,
-            False,
-            f"Clip '{src.name}' nặng {size_mb:.1f} MB (> {max_mb:.0f} MB giới hạn GitHub). Hãy quay clip ngắn hơn.",
-        )
 
     # Sample middle frame to name clip by its combat/modal context
     phase = "clip"
@@ -214,27 +249,98 @@ def archive_clip_to_github(
             phase, snap_name = build_smart_snapshot_name(norm, boxes)
             clip_name = snap_name.replace(".png", ".mp4")
 
-    dest = repo_dir / "datasets" / "cv_classifier" / "archive_clips" / phase / clip_name
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dest)
+    repo_dir = Path(repo_dir)
+    base_dir = repo_dir / "datasets" / "cv_classifier" / "archive_clips" / phase
+    size_mb = src.stat().st_size / (1024 * 1024)
 
-    files_to_push = [dest]
-    try:
-        from .auto_annotator import annotate_video_clip
+    if size_mb <= max_mb:
+        dest = base_dir / clip_name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
 
-        ann_mp4 = dest.with_name(f"{dest.stem}_annotated.mp4")
-        if annotate_video_clip(dest, ann_mp4, ocr_engine=None, sample_every_n=12) > 0:
-            if (dest.stat().st_size + ann_mp4.stat().st_size) / (1024 * 1024) <= max_mb:
-                files_to_push.append(ann_mp4)
-            else:
-                ann_mp4.unlink(missing_ok=True)
-    except Exception:
-        pass
+        files_to_push = [dest]
+        try:
+            from .auto_annotator import annotate_video_clip
+
+            ann_mp4 = dest.with_name(f"{dest.stem}_annotated.mp4")
+            if annotate_video_clip(dest, ann_mp4, ocr_engine=None, sample_every_n=12) > 0:
+                if (dest.stat().st_size + ann_mp4.stat().st_size) / (1024 * 1024) <= max_mb:
+                    files_to_push.append(ann_mp4)
+                else:
+                    ann_mp4.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+        if not push_git:
+            return SnapshotResult(True, phase, dest, False, False, f"Đã lưu clip '{dest.name}' (chỉ local).")
+
+        pushed, cleaned, msg = push_snapshot_to_github(files_to_push, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
+        if pushed and cleanup_local:
+            src.unlink(missing_ok=True)
+        return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
+
+    # Large clip (> max_mb): split into smaller chunks inside a dedicated subfolder
+    clip_folder = base_dir / Path(clip_name).stem
+    chunk_limit = min(40.0, max_mb * 0.45)
+    chunks = _split_video_to_chunks(src, clip_folder, max_chunk_mb=chunk_limit)
+    if not chunks:
+        return SnapshotResult(False, phase, src, False, False, f"Không thể cắt nhỏ clip '{src.name}' ({size_mb:.1f} MB).")
 
     if not push_git:
-        return SnapshotResult(True, phase, dest, False, False, f"Đã lưu clip '{dest.name}' (chỉ local).")
+        return SnapshotResult(
+            True,
+            phase,
+            clip_folder,
+            False,
+            False,
+            f"Đã cắt '{src.name}' ({size_mb:.1f} MB) thành {len(chunks)} phần trong '{clip_folder.name}/' (chỉ local).",
+        )
 
-    pushed, cleaned, msg = push_snapshot_to_github(files_to_push, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
-    if pushed and cleanup_local:
+    all_cleaned = True
+    for idx, chunk in enumerate(chunks, start=1):
+        batch = [chunk]
+        try:
+            from .auto_annotator import annotate_video_clip
+
+            ann_chunk = chunk.with_name(f"{chunk.stem}_annotated.mp4")
+            if annotate_video_clip(chunk, ann_chunk, ocr_engine=None, sample_every_n=12) > 0:
+                if (chunk.stat().st_size + ann_chunk.stat().st_size) / (1024 * 1024) <= max_mb:
+                    batch.append(ann_chunk)
+                else:
+                    ann_chunk.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+        pushed, cleaned, msg = push_snapshot_to_github(
+            batch,
+            repo_dir,
+            f"clip:{phase} ({idx}/{len(chunks)})",
+            cleanup_local=cleanup_local,
+        )
+        all_cleaned = all_cleaned and cleaned
+        if not pushed:
+            return SnapshotResult(
+                False,
+                phase,
+                clip_folder,
+                False,
+                False,
+                f"Lỗi khi đẩy phần {idx}/{len(chunks)} của '{src.name}': {msg}",
+            )
+
+    if cleanup_local and all_cleaned:
         src.unlink(missing_ok=True)
-    return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
+        try:
+            if clip_folder.exists() and not any(clip_folder.iterdir()):
+                clip_folder.rmdir()
+        except Exception:
+            pass
+
+    return SnapshotResult(
+        True,
+        phase,
+        None if all_cleaned else clip_folder,
+        True,
+        all_cleaned,
+        f"Đã cắt '{src.name}' ({size_mb:.1f} MB) thành {len(chunks)} phần trong '{clip_folder.name}/', push GitHub & dọn local thành công.",
+    )
