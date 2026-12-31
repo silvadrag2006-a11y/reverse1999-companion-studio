@@ -2722,6 +2722,7 @@ class Reverse1999StudioWindow(QMainWindow):
                 self._append_log("WARN", "Chưa nhúng cửa sổ game để chụp Snapshot.")
                 return
             self._append_log("INFO", "📸 Đang chụp màn hình & chạy AI phân tích BBox/Mũi tên...")
+            import cv2
             from core.capture.recorder import _capture_hwnd_bgra
             from core.autonomous.auto_annotator import ArrowItem, BBoxItem, generate_auto_annotations, render_annotated_frame
 
