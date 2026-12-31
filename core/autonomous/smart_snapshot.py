@@ -104,6 +104,58 @@ def _diagnose_git_auth_error(stderr: str, repo_dir: Path) -> str:
     return f"Git push thất bại ({remote_url}): {stderr.strip()}"
 
 
+def _save_replay_digest_before_cleanup(
+    repo_dir: Path,
+    source_name: str,
+    phase: str,
+    samples: list[dict[str, Any]],
+) -> None:
+    """Persist lightweight (~2KB) feature transitions to models/idle_brain/replay_cache before deleting heavy files."""
+    if not samples:
+        return
+    try:
+        import json
+
+        cache_dir = repo_dir / "models" / "idle_brain" / "replay_cache"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        out = cache_dir / f"{Path(source_name).stem}.json"
+        out.write_text(
+            json.dumps({"source": source_name, "phase": phase, "samples": samples}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _extract_clip_digest(mp4_path: Path, max_samples: int = 16) -> list[dict[str, Any]]:
+    cap = cv2.VideoCapture(str(mp4_path))
+    if not cap.isOpened():
+        return []
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    step = max(10, total // max(1, max_samples)) if total > 0 else 15
+    prev_gray: np.ndarray | None = None
+    out: list[dict[str, Any]] = []
+    idx = 0
+    try:
+        while len(out) < max_samples:
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                break
+            if idx % step == 0:
+                small = cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA)
+                gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+                if prev_gray is not None:
+                    delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
+                    vec = [round(float(v), 4) for v in (gray[:1, :14].flatten() / 255.0)]
+                    if len(vec) == 14:
+                        out.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
+                prev_gray = gray
+            idx += 1
+    finally:
+        cap.release()
+    return out
+
+
 def push_snapshot_to_github(
     file_paths: Path | list[Path],
     repo_dir: Path,
@@ -190,6 +242,16 @@ def capture_and_archive_snapshot(
         return SnapshotResult(True, phase, dest, False, False, f"Đã lưu ảnh + chú thích '{dest.name}' (chỉ local).")
 
     pushed, cleaned, msg = push_snapshot_to_github(files, repo_dir, phase, cleanup_local=cleanup_local)
+    if pushed and cleaned:
+        small = cv2.cvtColor(cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        vec = [round(float(v), 4) for v in (small[:1, :14].flatten() / 255.0)]
+        if len(vec) == 14:
+            _save_replay_digest_before_cleanup(
+                repo_dir,
+                dest.name,
+                phase,
+                [{"x": vec, "y": 1.0 if (ann.boxes or ann.arrows) else 0.0}],
+            )
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 
@@ -315,6 +377,7 @@ def archive_clip_to_github(
 
         pushed, cleaned, msg = push_snapshot_to_github(files_to_push, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
         if pushed and cleanup_local:
+            _save_replay_digest_before_cleanup(repo_dir, dest.name, phase, _extract_clip_digest(src))
             src.unlink(missing_ok=True)
         return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
@@ -359,6 +422,7 @@ def archive_clip_to_github(
             )
 
     if cleanup_local and all_cleaned:
+        _save_replay_digest_before_cleanup(repo_dir, Path(clip_name).name, phase, _extract_clip_digest(src))
         src.unlink(missing_ok=True)
         try:
             if clip_folder.exists() and not any(clip_folder.iterdir()):

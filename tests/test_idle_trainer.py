@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from core.autonomous.idle_trainer import IdleMicroTrainer
+from core.autonomous.idle_trainer import IdleMicroTrainer, _is_valid_yt_gameplay_meta
 
 
 def test_idle_trainer_yields_when_busy_or_high_cpu(monkeypatch, tmp_path: Path) -> None:
@@ -68,3 +68,34 @@ def test_idle_trainer_distills_knowledge_clips_and_gates_policy(monkeypatch, tmp
     assert (tmp_path / "models" / "idle_brain" / "character_tactics.json").is_file()
     assert (tmp_path / "models" / "idle_brain" / "scenario_cache.json").is_file()
     assert (tmp_path / "models" / "idle_brain" / "idle_policy_nn.json").is_file()
+
+
+def test_yt_meta_filter_and_harvest_guards(monkeypatch, tmp_path: Path) -> None:
+    seen = {"already_seen"}
+    assert _is_valid_yt_gameplay_meta({"id": "already_seen", "duration": 200, "title": "Reverse 1999 gameplay"}, seen) is False
+    assert _is_valid_yt_gameplay_meta({"id": "v1", "duration": 30, "title": "Reverse 1999 gameplay"}, seen) is False
+    assert _is_valid_yt_gameplay_meta({"id": "v2", "duration": 200, "title": "Reverse 1999 OST music"}, seen) is False
+    assert _is_valid_yt_gameplay_meta({"id": "v3", "duration": 200, "title": "Genshin Impact gameplay"}, seen) is False
+    assert _is_valid_yt_gameplay_meta({"id": "v4", "duration": 240, "title": "Reverse 1999 Limbo Gameplay"}, seen) is True
+
+    # Low disk space guard
+    trainer = IdleMicroTrainer(repo_root=tmp_path, enable_youtube=True, min_free_gb=50.0)
+    monkeypatch.setattr("core.autonomous.idle_trainer.shutil.disk_usage", lambda _p: type("D", (), {"free": 2 * (1024**3)})())
+    st = trainer._load_state()
+    cnt, note = trainer.harvest_youtube_gameplay(st)
+    assert cnt == 0
+    assert "ổ cứng" in note
+
+    # Rate-limit backoff when yt-dlp search fails
+    import subprocess
+    trainer_ok_disk = IdleMicroTrainer(repo_root=tmp_path, enable_youtube=True, min_free_gb=1.0, yt_cooldown_sec=100.0)
+    monkeypatch.setattr("core.autonomous.idle_trainer.shutil.disk_usage", lambda _p: type("D", (), {"free": 20 * (1024**3)})())
+    monkeypatch.setattr(
+        "core.autonomous.idle_trainer.subprocess.run",
+        lambda *a, **kw: subprocess.CompletedProcess([], 1, stdout="", stderr="HTTP 429"),
+    )
+    st2 = trainer_ok_disk._load_state()
+    cnt2, note2 = trainer_ok_disk.harvest_youtube_gameplay(st2)
+    assert cnt2 == 0
+    assert st2["yt_backoff_sec"] == 200.0
+    assert "lùi lịch" in note2

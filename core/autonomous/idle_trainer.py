@@ -20,6 +20,8 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import json
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -32,7 +34,22 @@ import cv2
 import numpy as np
 
 from .action_policy_nn import FEATURE_DIM, ActionPolicyNN
+from .card_vision import detect_hand_cards
 from .ui_graph import compute_dhash, hamming_distance
+
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
+
+_YT_QUERIES = [
+    "Reverse 1999 gameplay combat",
+    "Reverse 1999 Mane's Bulletin gameplay",
+    "Reverse 1999 Limbo gameplay",
+    "Reverse 1999 Reveries gameplay",
+    "Reverse 1999 Bloodtithe Nautika gameplay",
+]
+_YT_TITLE_BLACKLIST = (
+    "ost", "music", "lyric", "trailer", "pv", "tier list", "pull",
+    "summon", "gacha", "reaction", "podcast", "shorts", "meme", "lore",
+)
 
 
 class _FILETIME(ctypes.Structure):
@@ -75,9 +92,25 @@ class IdleCycleReport:
     scenarios_ready: int = 0
     clips_scanned: int = 0
     unknown_clusters: int = 0
+    yt_harvested: int = 0
     policy_val_acc: float = 0.0
     policy_promoted: bool = False
     message: str = ""
+
+
+def _is_valid_yt_gameplay_meta(meta: dict[str, Any], seen_ids: set[str]) -> bool:
+    vid = str(meta.get("id") or "").strip()
+    if not vid or vid in seen_ids:
+        return False
+    dur = float(meta.get("duration") or 0.0)
+    if dur < 60.0 or dur > 720.0:
+        return False
+    title = str(meta.get("title") or "").lower()
+    if not ("reverse" in title or "1999" in title):
+        return False
+    if any(bad in title for bad in _YT_TITLE_BLACKLIST):
+        return False
+    return True
 
 
 class IdleMicroTrainer:
@@ -88,6 +121,9 @@ class IdleMicroTrainer:
         repo_root: Path,
         cpu_threshold: float = 45.0,
         cycle_sleep_sec: float = 120.0,
+        enable_youtube: bool = True,
+        yt_cooldown_sec: float = 900.0,
+        min_free_gb: float = 5.0,
         is_busy_cb: Callable[[], bool] | None = None,
         on_log: Callable[[str, str], None] | None = None,
     ) -> None:
@@ -95,6 +131,9 @@ class IdleMicroTrainer:
         self.brain_dir = self.repo_root / "models" / "idle_brain"
         self.cpu_threshold = float(cpu_threshold)
         self.cycle_sleep_sec = float(cycle_sleep_sec)
+        self.enable_youtube = bool(enable_youtube)
+        self.yt_cooldown_sec = float(yt_cooldown_sec)
+        self.min_free_gb = float(min_free_gb)
         self._is_busy_cb = is_busy_cb
         self._on_log = on_log
 
@@ -147,6 +186,11 @@ class IdleMicroTrainer:
         return {
             "knowledge_hash": "",
             "processed_clips": [],
+            "processed_digests": [],
+            "seen_yt_ids": [],
+            "yt_query_idx": 0,
+            "next_yt_at": 0.0,
+            "yt_backoff_sec": self.yt_cooldown_sec,
             "best_val_acc": 0.0,
             "replay_samples": [],
             "cycles": 0,
@@ -352,9 +396,169 @@ class IdleMicroTrainer:
             json.dumps({"updated_at": time.time(), "clusters": clusters}, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        # Ingest lightweight replay_cache digests left behind by Extract-Before-Cleanup
+        dig_dir = self.brain_dir / "replay_cache"
+        processed_digests: set[str] = set(state.get("processed_digests") or [])
+        if dig_dir.is_dir():
+            for jp in sorted(dig_dir.glob("*.json")):
+                if jp.name in processed_digests:
+                    continue
+                try:
+                    data = json.loads(jp.read_text(encoding="utf-8"))
+                    for s in data.get("samples") or []:
+                        if isinstance(s, dict) and len(s.get("x") or []) == FEATURE_DIM:
+                            replay_buf.append({"x": s["x"], "y": float(s.get("y", 0.0))})
+                    processed_digests.add(jp.name)
+                except Exception:
+                    processed_digests.add(jp.name)
+
         state["processed_clips"] = sorted(processed)[-500:]
+        state["processed_digests"] = sorted(processed_digests)[-1000:]
         state["replay_samples"] = replay_buf[-600:]
         return clips_scanned, len(clusters)
+
+    def harvest_youtube_gameplay(self, state: dict[str, Any]) -> tuple[int, str]:
+        """Zero-token YouTube gameplay harvester with disk guard, rate-limit backoff & visual gate."""
+        if not self.enable_youtube:
+            return 0, ""
+        now = time.time()
+        if now < float(state.get("next_yt_at") or 0.0):
+            return 0, ""
+
+        try:
+            free_gb = shutil.disk_usage(self.repo_root).free / (1024 ** 3)
+            if free_gb < self.min_free_gb:
+                state["next_yt_at"] = now + self.yt_cooldown_sec
+                return 0, f"Bỏ qua YouTube vì ổ cứng còn {free_gb:.1f} GB (< {self.min_free_gb:.0f} GB)"
+        except Exception:
+            pass
+
+        queries_idx = int(state.get("yt_query_idx") or 0) % len(_YT_QUERIES)
+        query = _YT_QUERIES[queries_idx]
+        state["yt_query_idx"] = (queries_idx + 1) % len(_YT_QUERIES)
+        seen_ids: set[str] = set(state.get("seen_yt_ids") or [])
+
+        try:
+            search_res = subprocess.run(
+                [
+                    sys.executable, "-m", "yt_dlp",
+                    "--dump-json", "--flat-playlist", "--no-playlist",
+                    f"ytsearch8:{query}",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=35,
+                creationflags=_NO_WINDOW,
+            )
+        except Exception as exc:
+            backoff = min(7200.0, float(state.get("yt_backoff_sec") or self.yt_cooldown_sec) * 2.0)
+            state["yt_backoff_sec"] = backoff
+            state["next_yt_at"] = now + backoff
+            return 0, f"YouTube search lỗi ({exc})"
+
+        if search_res.returncode != 0:
+            backoff = min(7200.0, float(state.get("yt_backoff_sec") or self.yt_cooldown_sec) * 2.0)
+            state["yt_backoff_sec"] = backoff
+            state["next_yt_at"] = now + backoff
+            return 0, "YouTube tạm giới hạn/lỗi mạng — tự lùi lịch"
+
+        chosen: dict[str, Any] | None = None
+        for line in (search_res.stdout or "").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                meta = json.loads(line)
+                if _is_valid_yt_gameplay_meta(meta, seen_ids):
+                    chosen = meta
+                    break
+            except Exception:
+                continue
+
+        if chosen is None:
+            state["next_yt_at"] = now + self.yt_cooldown_sec
+            return 0, f"Không có video YouTube gameplay mới cho '{query}'"
+
+        vid = str(chosen["id"])
+        seen_ids.add(vid)
+        state["seen_yt_ids"] = sorted(seen_ids)[-1000:]
+
+        yt_tmp = self.brain_dir / "yt_tmp"
+        yt_tmp.mkdir(parents=True, exist_ok=True)
+        out_mp4 = yt_tmp / f"{vid}.mp4"
+        url = f"https://www.youtube.com/watch?v={vid}"
+
+        try:
+            dl_res = subprocess.run(
+                [
+                    sys.executable, "-m", "yt_dlp",
+                    "--no-playlist",
+                    "-f", "best[height<=480][ext=mp4]/worst[ext=mp4]",
+                    "--max-filesize", "80M",
+                    "-o", str(out_mp4),
+                    url,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                creationflags=_NO_WINDOW,
+            )
+            if dl_res.returncode != 0 or not out_mp4.is_file():
+                backoff = min(7200.0, float(state.get("yt_backoff_sec") or self.yt_cooldown_sec) * 2.0)
+                state["yt_backoff_sec"] = backoff
+                state["next_yt_at"] = now + backoff
+                return 0, f"Không tải được YT {vid} (tự lùi lịch)"
+
+            # Visual Gameplay Gate + transition extraction
+            cap = cv2.VideoCapture(str(out_mp4))
+            replay_buf: list[dict[str, Any]] = list(state.get("replay_samples") or [])
+            new_samples: list[dict[str, Any]] = []
+            gameplay_hits = 0
+            checked = 0
+            if cap.isOpened():
+                total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                step = max(20, total // 14) if total > 0 else 25
+                prev_gray: np.ndarray | None = None
+                idx = 0
+                while len(new_samples) < 14:
+                    ok, frame = cap.read()
+                    if not ok or frame is None:
+                        break
+                    if idx % step == 0:
+                        norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+                        if checked < 8:
+                            checked += 1
+                            if detect_hand_cards(norm):
+                                gameplay_hits += 1
+                        small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
+                        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+                        if prev_gray is not None:
+                            delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
+                            vec = [round(float(v), 4) for v in (gray[:1, :FEATURE_DIM].flatten() / 255.0)]
+                            if len(vec) == FEATURE_DIM:
+                                new_samples.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
+                        prev_gray = gray
+                    idx += 1
+                cap.release()
+
+            if checked > 0 and (gameplay_hits / float(checked)) < 0.25:
+                state["next_yt_at"] = now + self.yt_cooldown_sec
+                return 0, f"Bỏ qua YT '{chosen.get('title', vid)[:35]}' (không phải gameplay)"
+
+            replay_buf.extend(new_samples)
+            state["replay_samples"] = replay_buf[-600:]
+            state["yt_backoff_sec"] = self.yt_cooldown_sec
+            state["next_yt_at"] = now + self.yt_cooldown_sec
+            return (1 if new_samples else 0), f"Đã học YT '{chosen.get('title', vid)[:40]}' (+{len(new_samples)} mẫu)"
+        except Exception as exc:
+            state["next_yt_at"] = now + self.yt_cooldown_sec
+            return 0, f"Lỗi xử lý YT {vid}: {exc}"
+        finally:
+            out_mp4.unlink(missing_ok=True)
 
     def micro_train_policy_with_shadow_gate(self, state: dict[str, Any]) -> tuple[float, bool]:
         """Train ActionPolicyNN on Replay Buffer; promote only if val_acc >= best_val_acc."""
@@ -414,6 +618,10 @@ class IdleMicroTrainer:
         chars = self.distill_character_knowledge(state)
         scenarios = self.build_scenario_anticipation_cache()
         clips_scanned, clusters = self.replay_clips_and_cluster_unknowns(state)
+        yt_harvested = 0
+        yt_note = ""
+        if clips_scanned == 0:
+            yt_harvested, yt_note = self.harvest_youtube_gameplay(state)
         val_acc, promoted = self.micro_train_policy_with_shadow_gate(state)
 
         state["cycles"] = int(state.get("cycles") or 0) + 1
@@ -424,6 +632,7 @@ class IdleMicroTrainer:
             f"Chu kỳ #{self.cycles_done} (CPU {cpu:.1f}%): "
             f"{chars} nhân vật, {scenarios} kịch bản, quét {clips_scanned} clip, "
             f"{clusters} cụm icon lạ, policy val_acc={val_acc:.2%}"
+            + (f" | {yt_note}" if yt_note else "")
             + (" [ĐÃ NÂNG CẤP]" if promoted else "")
         )
         return IdleCycleReport(
@@ -434,6 +643,7 @@ class IdleMicroTrainer:
             scenarios_ready=scenarios,
             clips_scanned=clips_scanned,
             unknown_clusters=clusters,
+            yt_harvested=yt_harvested,
             policy_val_acc=val_acc,
             policy_promoted=promoted,
             message=msg,
