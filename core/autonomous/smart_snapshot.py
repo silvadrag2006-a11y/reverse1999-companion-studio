@@ -156,3 +156,62 @@ def capture_and_archive_snapshot(
 
     pushed, cleaned, msg = push_snapshot_to_github(dest, repo_dir, phase, cleanup_local=cleanup_local)
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
+
+
+def archive_clip_to_github(
+    clip_path: Path,
+    repo_dir: Path,
+    ocr_engine: Any | None = None,
+    push_git: bool = True,
+    cleanup_local: bool = True,
+    max_mb: float = 90.0,
+) -> SnapshotResult:
+    """Analyze a recorded .mp4 clip, give it a smart context filename, push to GitHub, and delete local."""
+    import shutil
+
+    src = Path(clip_path)
+    if not src.exists() or not src.is_file():
+        return SnapshotResult(False, "unknown", None, False, False, f"Không tìm thấy clip: {src}")
+
+    size_mb = src.stat().st_size / (1024 * 1024)
+    if size_mb > max_mb:
+        return SnapshotResult(
+            False,
+            "unknown",
+            src,
+            False,
+            False,
+            f"Clip '{src.name}' nặng {size_mb:.1f} MB (> {max_mb:.0f} MB giới hạn GitHub). Hãy quay clip ngắn hơn.",
+        )
+
+    # Sample middle frame to name clip by its combat/modal context
+    phase = "clip"
+    clip_name = f"{time.strftime('%Y%m%d_%H%M%S')}_{src.stem}.mp4"
+    cap = cv2.VideoCapture(str(src))
+    if cap.isOpened():
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        if total > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, total // 2)
+        ok, raw = cap.read()
+        cap.release()
+        if ok and raw is not None:
+            if ocr_engine is None:
+                from core.ocr.ocr_engine import OcrEngine
+
+                ocr_engine = OcrEngine()
+            norm = cv2.resize(raw, (1280, 720), interpolation=cv2.INTER_AREA)
+            boxes = ocr_engine.read_boxes(norm)
+            phase, snap_name = build_smart_snapshot_name(norm, boxes)
+            clip_name = snap_name.replace(".png", ".mp4")
+
+    dest = repo_dir / "datasets" / "cv_classifier" / "archive_clips" / phase / clip_name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+
+    if not push_git:
+        return SnapshotResult(True, phase, dest, False, False, f"Đã lưu clip '{dest.name}' (chỉ local).")
+
+    pushed, cleaned, msg = push_snapshot_to_github(dest, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
+    if pushed and cleanup_local:
+        src.unlink(missing_ok=True)
+    return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)

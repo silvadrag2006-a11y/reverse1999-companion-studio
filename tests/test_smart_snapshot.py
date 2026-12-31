@@ -11,6 +11,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from core.autonomous.smart_snapshot import (
+    archive_clip_to_github,
     build_smart_snapshot_name,
     capture_and_archive_snapshot,
 )
@@ -71,3 +72,31 @@ def test_snapshot_git_push_cleanup_and_auth_error_reporting(monkeypatch, tmp_pat
     assert res_err.cleaned_local is False
     assert "Lỗi xác thực GitHub" in res_err.message
     assert len(list((repo / "datasets").rglob("*.png"))) == 1
+
+
+def test_archive_clip_to_github_and_cleanup(monkeypatch, tmp_path: Path) -> None:
+    import cv2
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    clip = tmp_path / "rec_test.mp4"
+    writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (640, 360))
+    frame = np.full((360, 640, 3), 80, dtype=np.uint8)
+    for _ in range(5):
+        writer.write(frame)
+    writer.release()
+
+    class _FakeOcr:
+        def read_boxes(self, _bgr):
+            return [((40, 40, 160, 70), "Round: 3/20", 0.95)]
+
+    monkeypatch.setattr(
+        "core.autonomous.smart_snapshot._run_git",
+        lambda args, cwd: subprocess.CompletedProcess(args, 0, stdout="", stderr=""),
+    )
+    res = archive_clip_to_github(clip, repo, ocr_engine=_FakeOcr(), push_git=True, cleanup_local=True)
+    assert res.ok is True
+    assert res.pushed_to_git is True
+    assert res.cleaned_local is True
+    assert not clip.exists()
+    assert not list((repo / "datasets").rglob("*.mp4"))

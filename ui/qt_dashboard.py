@@ -283,6 +283,11 @@ class Reverse1999StudioWindow(QMainWindow):
         self.btn_snap_git.clicked.connect(self._capture_smart_snapshot)
         rib_lay.addWidget(self.btn_snap_git)
 
+        self.btn_clip_git = QPushButton("🎬 Clip→Git")
+        self.btn_clip_git.setToolTip("Đẩy clip vừa quay lên GitHub (tự đặt tên theo ngữ cảnh) & dọn bản local")
+        self.btn_clip_git.clicked.connect(self._archive_latest_clip_to_git)
+        rib_lay.addWidget(self.btn_clip_git)
+
         self.btn_f8 = QPushButton("⛔ F8 STOP")
         self.btn_f8.setObjectName("DangerButton")
         self.btn_f8.clicked.connect(self._emergency_stop_all)
@@ -2743,6 +2748,29 @@ class Reverse1999StudioWindow(QMainWindow):
 
             res = capture_and_archive_snapshot(frame_bgr, ROOT_DIR, push_git=True, cleanup_local=True)
             self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _archive_latest_clip_to_git(self) -> None:
+        clip_path: Path | None = None
+        if self.recorder.is_recording:
+            clip_path = self.recorder.stop()
+            self._update_rec_ui()
+        if clip_path is None:
+            rec_dir = self._get_recordings_dir()
+            clips = sorted(rec_dir.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True) if rec_dir.exists() else []
+            if not clips:
+                self._append_log("WARN", f"Chưa có file clip .mp4 nào trong {rec_dir} để đẩy lên GitHub.")
+                return
+            clip_path = clips[0]
+
+        self._append_log("INFO", f"🎬 Đang phân tích & đẩy clip '{clip_path.name}' lên GitHub...")
+
+        def _worker() -> None:
+            from core.autonomous.smart_snapshot import archive_clip_to_github
+
+            res = archive_clip_to_github(clip_path, ROOT_DIR, push_git=True, cleanup_local=True)
+            self._append_log("INFO" if res.ok else "ERROR", f"🎬 Clip [{res.phase}]: {res.message}")
 
         threading.Thread(target=_worker, daemon=True).start()
 
