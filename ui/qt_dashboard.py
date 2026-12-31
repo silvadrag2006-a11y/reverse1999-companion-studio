@@ -2668,7 +2668,16 @@ class Reverse1999StudioWindow(QMainWindow):
             geom = get_window_geometry(hwnd)
             rect = (geom.client_left, geom.client_top, geom.client_width, geom.client_height)
             out_dir = self._get_recordings_dir()
-            out_path, backend = self.recorder.start(rect, out_dir, fps=30, hwnd=hwnd)
+            out_path, backend = self.recorder.start(
+                rect,
+                out_dir,
+                fps=30,
+                hwnd=hwnd,
+                stale_timeout_sec=20.0,
+                on_auto_stop=lambda p, reason: self._append_log(
+                    "WARN", f"⏹ {reason} -> Đã lưu: {p.name if p else '?'}"
+                ),
+            )
             self._update_rec_ui()
             self._append_log("INFO", f"Bắt đầu quay [{backend}] -> {out_path.name}")
         except Exception as exc:

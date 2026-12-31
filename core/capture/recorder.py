@@ -22,6 +22,7 @@ import time
 from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -191,6 +192,12 @@ class GameRecorder:
         self._output_path: Path | None = None
         self._started_at: float = 0.0
         self._backend_label: str = "idle"
+        self._stale_timeout_sec: float = 20.0
+        self._on_auto_stop: Any = None
+        self._prev_thumb: np.ndarray | None = None
+        self._last_motion_at: float = 0.0
+        self._stale_check_counter: int = 0
+        self._auto_stopped: bool = False
 
     @property
     def is_recording(self) -> bool:
@@ -214,6 +221,8 @@ class GameRecorder:
         output_dir: Path,
         fps: int = 30,
         hwnd: int | None = None,
+        stale_timeout_sec: float = 20.0,
+        on_auto_stop: Any = None,
     ) -> tuple[Path, str]:
         """Start recording `hwnd` (or fallback screen `rect`) into `output_dir`."""
         if self.is_recording:
@@ -237,6 +246,12 @@ class GameRecorder:
         out_path = output_dir / f"r1999_{ts}.mp4"
         self._output_path = out_path
         self._started_at = time.monotonic()
+        self._stale_timeout_sec = float(stale_timeout_sec)
+        self._on_auto_stop = on_auto_stop
+        self._prev_thumb = None
+        self._last_motion_at = self._started_at
+        self._stale_check_counter = 0
+        self._auto_stopped = False
         self._stop_ev.clear()
 
         ffmpeg_exe = _find_ffmpeg()
@@ -246,6 +261,27 @@ class GameRecorder:
         else:
             self._start_cv2_fallback(out_path, hwnd, (x, y, w, h), out_w, out_h, fps)
         return out_path, self._backend_label
+
+    def _is_frame_stale(self, frame_bgr: np.ndarray, now: float | None = None) -> bool:
+        """Return True when the captured frame stays visually unchanged >= stale_timeout_sec."""
+        if self._stale_timeout_sec <= 0:
+            return False
+        self._stale_check_counter += 1
+        if self._prev_thumb is not None and (self._stale_check_counter % 8) != 0:
+            return False
+        t = time.monotonic() if now is None else now
+        small = cv2.resize(frame_bgr, (64, 36), interpolation=cv2.INTER_AREA)
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.int16)
+        if self._prev_thumb is None:
+            self._prev_thumb = gray
+            self._last_motion_at = t
+            return False
+        diff = float(np.mean(np.abs(gray - self._prev_thumb)))
+        if diff > 1.2:
+            self._prev_thumb = gray
+            self._last_motion_at = t
+            return False
+        return (t - self._last_motion_at) >= self._stale_timeout_sec
 
     def _grab_frame_bgr(
         self,
@@ -337,6 +373,10 @@ class GameRecorder:
                 while not self._stop_ev.is_set() and self._proc is not None and self._proc.poll() is None:
                     frame = self._grab_frame_bgr(hwnd, rect, out_w, out_h, sct_ctx)
                     if frame is not None and self._proc.stdin is not None:
+                        if self._is_frame_stale(frame):
+                            self._auto_stopped = True
+                            self._stop_ev.set()
+                            break
                         try:
                             self._proc.stdin.write(frame.tobytes())
                         except Exception:
@@ -350,6 +390,22 @@ class GameRecorder:
             finally:
                 if sct_ctx is not None:
                     sct_ctx.close()
+                if self._auto_stopped:
+                    proc = self._proc
+                    self._proc = None
+                    if proc is not None:
+                        try:
+                            if proc.stdin is not None:
+                                proc.stdin.close()
+                            proc.wait(timeout=5.0)
+                        except Exception:
+                            pass
+                    self._backend_label = "idle"
+                    if self._on_auto_stop is not None:
+                        self._on_auto_stop(
+                            out_path,
+                            f"Tự ngắt Rec do frame đứng yên quá {self._stale_timeout_sec:.0f}s",
+                        )
 
         self._thread = threading.Thread(target=_worker, daemon=True)
         self._thread.start()
@@ -378,6 +434,10 @@ class GameRecorder:
                 while not self._stop_ev.is_set():
                     frame = self._grab_frame_bgr(hwnd, rect, out_w, out_h, sct_ctx)
                     if frame is not None:
+                        if self._is_frame_stale(frame):
+                            self._auto_stopped = True
+                            self._stop_ev.set()
+                            break
                         writer.write(frame)
                     next_t += interval
                     sleep_for = next_t - time.perf_counter()
@@ -389,6 +449,13 @@ class GameRecorder:
                 writer.release()
                 if sct_ctx is not None:
                     sct_ctx.close()
+                if self._auto_stopped:
+                    self._backend_label = "idle"
+                    if self._on_auto_stop is not None:
+                        self._on_auto_stop(
+                            out_path,
+                            f"Tự ngắt Rec do frame đứng yên quá {self._stale_timeout_sec:.0f}s",
+                        )
 
         self._thread = threading.Thread(target=_worker, daemon=True)
         self._thread.start()
