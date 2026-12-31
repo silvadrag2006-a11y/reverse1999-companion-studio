@@ -210,6 +210,9 @@ class IdleMicroTrainer:
         self._stop_ev = threading.Event()
         self._thread: threading.Thread | None = None
         self.cycles_done = 0
+        self._session_started_at: float = 0.0
+        self._session_yt_total: int = 0
+        self._session_promotions: int = 0
 
     @property
     def is_running(self) -> bool:
@@ -252,6 +255,9 @@ class IdleMicroTrainer:
         if self.is_running:
             return
         self._stop_ev.clear()
+        self._session_started_at = time.time()
+        self._session_yt_total = 0
+        self._session_promotions = 0
         self._write_heartbeat("STARTING", "IdleMicroTrainer starting")
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -847,13 +853,20 @@ class IdleMicroTrainer:
 
         state["cycles"] = int(state.get("cycles") or 0) + 1
         self.cycles_done = state["cycles"]
+        self._session_yt_total += yt_harvested
+        if promoted:
+            self._session_promotions += 1
         self._save_state(state)
         self._save_lots(lots)
 
+        uptime_s = max(0, int(time.time() - (self._session_started_at or time.time())))
+        hh, rem = divmod(uptime_s, 3600)
+        mm, _ = divmod(rem, 60)
         msg = (
-            f"Chu kỳ #{self.cycles_done} (CPU {cpu:.1f}%): "
+            f"Chu kỳ #{self.cycles_done} (Uptime {hh:02d}h{mm:02d}m | CPU {cpu:.1f}%): "
             f"{chars} nhân vật, {scenarios} kịch bản, quét {clips_scanned} clip, "
-            f"{clusters} cụm icon lạ, policy val_acc={val_acc:.2%}"
+            f"{clusters} cụm icon lạ, policy val_acc={val_acc:.2%} "
+            f"[Tổng phiên: YT={self._session_yt_total}, Nâng cấp={self._session_promotions}]"
             + (f" | {yt_note}" if yt_note else "")
             + (" [ĐÃ NÂNG CẤP]" if promoted else "")
         )
