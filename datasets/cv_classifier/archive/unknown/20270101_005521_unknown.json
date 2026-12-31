@@ -1,0 +1,37 @@
+{
+  "phase": "unknown",
+  "reason": "Chưa nhận diện màn hình thao tác",
+  "width": 1280,
+  "height": 720,
+  "boxes": [
+    {
+      "x1": 532,
+      "y1": 210,
+      "x2": 620,
+      "y2": 298,
+      "label": "salient_ui",
+      "kind": "salient",
+      "yolo": [
+        0.45,
+        0.35278,
+        0.06875,
+        0.12222
+      ]
+    },
+    {
+      "x1": 1018,
+      "y1": 331,
+      "x2": 1106,
+      "y2": 419,
+      "label": "salient_ui",
+      "kind": "salient",
+      "yolo": [
+        0.82969,
+        0.52083,
+        0.06875,
+        0.12222
+      ]
+    }
+  ],
+  "arrows": []
+}
