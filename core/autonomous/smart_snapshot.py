@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
 
 import cv2
 import numpy as np
@@ -72,6 +75,7 @@ def _run_git(args: list[str], cwd: Path, timeout_s: int | None = None) -> subpro
             encoding="utf-8",
             errors="replace",
             timeout=timeout_s,
+            creationflags=_NO_WINDOW,
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(
@@ -119,7 +123,13 @@ def push_snapshot_to_github(
 
     push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
     if push_res.returncode != 0:
-        gh_fix = subprocess.run(["gh", "auth", "setup-git"], cwd=str(repo_dir), capture_output=True, text=True)
+        gh_fix = subprocess.run(
+            ["gh", "auth", "setup-git"],
+            cwd=str(repo_dir),
+            capture_output=True,
+            text=True,
+            creationflags=_NO_WINDOW,
+        )
         if gh_fix.returncode == 0:
             push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
 
@@ -128,9 +138,11 @@ def push_snapshot_to_github(
 
     cleaned = False
     if cleanup_local:
-        for rel, p in zip(rels, paths):
+        existing_rels = [rel for rel, p in zip(rels, paths) if p.exists()]
+        if existing_rels:
+            _run_git(["update-index", "--skip-worktree", *existing_rels], cwd=repo_dir)
+        for p in paths:
             if p.exists():
-                _run_git(["update-index", "--skip-worktree", rel], cwd=repo_dir)
                 p.unlink(missing_ok=True)
         cleaned = True
 
@@ -178,7 +190,12 @@ def capture_and_archive_snapshot(
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 
-def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 35.0) -> list[Path]:
+def _split_video_to_chunks(
+    src: Path,
+    out_dir: Path,
+    max_chunk_mb: float = 35.0,
+    progress_cb: Any | None = None,
+) -> list[Path]:
     """Split a large MP4 into sequential part_NNN.mp4 chunks each <= max_chunk_mb."""
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
@@ -215,6 +232,8 @@ def _split_video_to_chunks(src: Path, out_dir: Path, max_chunk_mb: float = 35.0)
                 if cur_mb >= max_chunk_mb:
                     writer.release()
                     chunks.append(part_path)
+                    if progress_cb:
+                        progress_cb(f"✂️ Đã cắt xong phần {part_idx} ({cur_mb:.1f} MB)...")
                     part_idx += 1
                     part_path = out_dir / f"part_{part_idx:03d}.mp4"
                     writer = cv2.VideoWriter(str(part_path), fourcc, out_fps, (w, h))
@@ -301,7 +320,7 @@ def archive_clip_to_github(
     chunk_limit = min(35.0, max_mb * 0.45)
     if progress_cb:
         progress_cb(f"✂️ Clip '{src.name}' nặng {size_mb:.1f} MB — đang cắt nhỏ vào '{clip_folder.name}/'...")
-    chunks = _split_video_to_chunks(src, clip_folder, max_chunk_mb=chunk_limit)
+    chunks = _split_video_to_chunks(src, clip_folder, max_chunk_mb=chunk_limit, progress_cb=progress_cb)
     if not chunks:
         return SnapshotResult(False, phase, src, False, False, f"Không thể cắt nhỏ clip '{src.name}' ({size_mb:.1f} MB).")
 
