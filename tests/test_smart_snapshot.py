@@ -71,7 +71,9 @@ def test_snapshot_git_push_cleanup_and_auth_error_reporting(monkeypatch, tmp_pat
     assert res_err.pushed_to_git is False
     assert res_err.cleaned_local is False
     assert "Lỗi xác thực GitHub" in res_err.message
-    assert len(list((repo / "datasets").rglob("*.png"))) == 1
+    # Clean .png + _annotated.png + .json must all be preserved when push fails
+    assert len(list((repo / "datasets").rglob("*.png"))) == 2
+    assert len(list((repo / "datasets").rglob("*.json"))) == 1
 
 
 def test_archive_clip_to_github_and_cleanup(monkeypatch, tmp_path: Path) -> None:

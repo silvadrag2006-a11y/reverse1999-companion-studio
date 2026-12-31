@@ -89,24 +89,26 @@ def _diagnose_git_auth_error(stderr: str, repo_dir: Path) -> str:
 
 
 def push_snapshot_to_github(
-    file_path: Path,
+    file_paths: Path | list[Path],
     repo_dir: Path,
     phase: str,
     cleanup_local: bool = True,
 ) -> tuple[bool, bool, str]:
-    """Stage, commit, and push snapshot to origin; delete local file ONLY after push succeeds."""
-    rel = file_path.relative_to(repo_dir).as_posix()
-    add_res = _run_git(["add", rel], cwd=repo_dir)
+    """Stage, commit, and push snapshot/annotations to origin; delete local files ONLY after push succeeds."""
+    paths = [file_paths] if isinstance(file_paths, Path) else list(file_paths)
+    rels = [p.relative_to(repo_dir).as_posix() for p in paths if p.exists()]
+    if not rels:
+        return False, False, "Không có file để push."
+    add_res = _run_git(["add", *rels], cwd=repo_dir)
     if add_res.returncode != 0:
         return False, False, f"git add lỗi: {add_res.stderr.strip()}"
 
-    cm_res = _run_git(["commit", "-m", f"data(snapshot): archive {phase} ({file_path.name})"], cwd=repo_dir)
+    cm_res = _run_git(["commit", "-m", f"data(snapshot): archive {phase} ({paths[0].name})"], cwd=repo_dir)
     if cm_res.returncode != 0:
         return False, False, f"git commit lỗi: {(cm_res.stderr or cm_res.stdout).strip()}"
 
     push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
     if push_res.returncode != 0:
-        # Try auto-fixing credential helper via `gh auth setup-git` if gh CLI is signed in
         gh_fix = subprocess.run(["gh", "auth", "setup-git"], cwd=str(repo_dir), capture_output=True, text=True)
         if gh_fix.returncode == 0:
             push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
@@ -115,17 +117,14 @@ def push_snapshot_to_github(
         return False, False, _diagnose_git_auth_error(push_res.stderr, repo_dir)
 
     cleaned = False
-    if cleanup_local and file_path.exists():
-        # Remove only working-tree file without staging deletion so archive remains in Git history/cloud
-        # Or keep tracked? Wait: deleting working file & leaving untracked? No, git rm --cached keeps local light?
-        # Wait: if we delete a tracked file on disk, `git status` shows `D`!
-        # Better: store in `git` via commit+push, then `git update-index --assume-unchanged` + delete local file
-        # OR push to a dedicated `snapshots` orphan/archive path? Even simpler: `git update-index --skip-worktree` + unlink!
-        _run_git(["update-index", "--skip-worktree", rel], cwd=repo_dir)
-        file_path.unlink(missing_ok=True)
+    if cleanup_local:
+        for rel, p in zip(rels, paths):
+            if p.exists():
+                _run_git(["update-index", "--skip-worktree", rel], cwd=repo_dir)
+                p.unlink(missing_ok=True)
         cleaned = True
 
-    return True, cleaned, f"Đã lưu & push '{rel}' lên GitHub" + (" (đã dọn file local)" if cleaned else "")
+    return True, cleaned, f"Đã lưu & push {len(rels)} file ('{rels[0]}') lên GitHub" + (" (đã dọn local)" if cleaned else "")
 
 
 def capture_and_archive_snapshot(
@@ -134,27 +133,38 @@ def capture_and_archive_snapshot(
     ocr_engine: Any | None = None,
     push_git: bool = True,
     cleanup_local: bool = True,
+    annotation: Any | None = None,
 ) -> SnapshotResult:
-    """Analyze a 1280x720 frame, save with smart context filename, push to GitHub, and clean local."""
+    """Analyze a 1280x720 frame, save clean + AI-annotated PNG + JSON, push to GitHub, and clean local."""
+    import json
+    from .auto_annotator import generate_auto_annotations, render_annotated_frame
+
     if frame_bgr is None or frame_bgr.size == 0:
         return SnapshotResult(False, "unknown", None, False, False, "Frame rỗng, không thể chụp.")
 
-    if ocr_engine is None:
+    if ocr_engine is None and annotation is None:
         from core.ocr.ocr_engine import OcrEngine
 
         ocr_engine = OcrEngine()
 
     norm = cv2.resize(frame_bgr, (1280, 720), interpolation=cv2.INTER_AREA)
-    boxes = ocr_engine.read_boxes(norm)
+    boxes = ocr_engine.read_boxes(norm) if ocr_engine is not None else []
     phase, fname = build_smart_snapshot_name(norm, boxes)
     dest = repo_dir / "datasets" / "cv_classifier" / "archive" / phase / fname
     dest.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(dest), norm)
 
-    if not push_git:
-        return SnapshotResult(True, phase, dest, False, False, f"Đã lưu ảnh '{dest.name}' (chỉ local).")
+    ann = annotation if annotation is not None else generate_auto_annotations(norm, boxes)
+    ann_png = dest.with_name(f"{dest.stem}_annotated.png")
+    ann_json = dest.with_suffix(".json")
+    cv2.imwrite(str(ann_png), render_annotated_frame(norm, ann))
+    ann_json.write_text(json.dumps(ann.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
 
-    pushed, cleaned, msg = push_snapshot_to_github(dest, repo_dir, phase, cleanup_local=cleanup_local)
+    files = [dest, ann_png, ann_json]
+    if not push_git:
+        return SnapshotResult(True, phase, dest, False, False, f"Đã lưu ảnh + chú thích '{dest.name}' (chỉ local).")
+
+    pushed, cleaned, msg = push_snapshot_to_github(files, repo_dir, phase, cleanup_local=cleanup_local)
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)
 
 
@@ -208,10 +218,23 @@ def archive_clip_to_github(
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
 
+    files_to_push = [dest]
+    try:
+        from .auto_annotator import annotate_video_clip
+
+        ann_mp4 = dest.with_name(f"{dest.stem}_annotated.mp4")
+        if annotate_video_clip(dest, ann_mp4, ocr_engine=None, sample_every_n=12) > 0:
+            if (dest.stat().st_size + ann_mp4.stat().st_size) / (1024 * 1024) <= max_mb:
+                files_to_push.append(ann_mp4)
+            else:
+                ann_mp4.unlink(missing_ok=True)
+    except Exception:
+        pass
+
     if not push_git:
         return SnapshotResult(True, phase, dest, False, False, f"Đã lưu clip '{dest.name}' (chỉ local).")
 
-    pushed, cleaned, msg = push_snapshot_to_github(dest, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
+    pushed, cleaned, msg = push_snapshot_to_github(files_to_push, repo_dir, f"clip:{phase}", cleanup_local=cleanup_local)
     if pushed and cleanup_local:
         src.unlink(missing_ok=True)
     return SnapshotResult(pushed, phase, None if cleaned else dest, pushed, cleaned, msg)

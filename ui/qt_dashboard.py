@@ -2720,18 +2720,104 @@ class Reverse1999StudioWindow(QMainWindow):
             self._append_log("WARN", "Chưa nhúng cửa sổ game để chụp Snapshot.")
             return
         from core.capture.recorder import _capture_hwnd_bgra
+        from core.autonomous.auto_annotator import ArrowItem, BBoxItem, generate_auto_annotations, render_annotated_frame
 
         bgra = _capture_hwnd_bgra(hwnd)
         if bgra is None:
             self._append_log("WARN", "Không chụp được khung hình cửa sổ game.")
             return
-        frame_bgr = bgra[:, :, :3].copy()
-        self._append_log("INFO", "📸 Đang phân tích ngữ cảnh & đẩy Snapshot lên GitHub...")
+        norm = cv2.resize(bgra[:, :, :3].copy(), (1280, 720), interpolation=cv2.INTER_AREA)
+        try:
+            from core.ocr.ocr_engine import OcrEngine
+
+            ocr_boxes = OcrEngine().read_boxes(norm)
+        except Exception:
+            ocr_boxes = []
+        ann = generate_auto_annotations(norm, ocr_boxes)
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle("📸 AI Auto-Annotate Snapshot (BBox & Mũi tên)")
+        dlg.resize(980, 620)
+        dlay = QVBoxLayout(dlg)
+
+        top = QHBoxLayout()
+        mode_state = {"tool": "bbox", "p0": None}
+        btn_box = QPushButton("☐ Vẽ BBox")
+        btn_arr = QPushButton("➔ Kẻ Mũi tên")
+        btn_undo = QPushButton("↩ Hoàn tác")
+        btn_push = QPushButton("☁️ Lưu & Push Git")
+        btn_push.setObjectName("GreenButton")
+        for w in (btn_box, btn_arr, btn_undo):
+            top.addWidget(w)
+        top.addStretch(1)
+        top.addWidget(btn_push)
+        dlay.addLayout(top)
+
+        img_lbl = QLabel()
+        img_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        dlay.addWidget(img_lbl, 1)
+
+        def _refresh_preview() -> None:
+            vis = cv2.cvtColor(render_annotated_frame(norm, ann), cv2.COLOR_BGR2RGB)
+            qimg = QImage(vis.data, vis.shape[1], vis.shape[0], vis.strides[0], QImage.Format.Format_RGB888)
+            pix = QPixmap.fromImage(qimg).scaled(940, 530, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            img_lbl.setPixmap(pix)
+
+        def _to_1280_xy(pos) -> tuple[int, int]:
+            pm = img_lbl.pixmap()
+            if pm is None or pm.isNull():
+                return 0, 0
+            ox = max(0, (img_lbl.width() - pm.width()) // 2)
+            oy = max(0, (img_lbl.height() - pm.height()) // 2)
+            rx = max(0, min(1279, int((pos.x() - ox) * 1280 / max(1, pm.width()))))
+            ry = max(0, min(719, int((pos.y() - oy) * 720 / max(1, pm.height()))))
+            return rx, ry
+
+        def _on_press(ev) -> None:
+            mode_state["p0"] = _to_1280_xy(ev.position())
+
+        def _on_release(ev) -> None:
+            p0 = mode_state.get("p0")
+            mode_state["p0"] = None
+            if not p0:
+                return
+            p1 = _to_1280_xy(ev.position())
+            if abs(p1[0] - p0[0]) < 8 and abs(p1[1] - p0[1]) < 8:
+                return
+            if mode_state["tool"] == "bbox":
+                lbl_txt, ok = QInputDialog.getText(dlg, "Nhãn BBox", "Nhập nhãn (vd: qte, buff, target):", text="custom")
+                if ok:
+                    x1, x2 = min(p0[0], p1[0]), max(p0[0], p1[0])
+                    y1, y2 = min(p0[1], p1[1]), max(p0[1], p1[1])
+                    ann.boxes.append(BBoxItem(x1, y1, x2, y2, lbl_txt.strip() or "custom", kind="custom"))
+            else:
+                ann.arrows.append(ArrowItem(p0[0], p0[1], p1[0], p1[1], label="guide", kind="custom"))
+            _refresh_preview()
+
+        def _undo() -> None:
+            if ann.arrows and ann.arrows[-1].kind == "custom":
+                ann.arrows.pop()
+            elif ann.boxes and ann.boxes[-1].kind == "custom":
+                ann.boxes.pop()
+            _refresh_preview()
+
+        btn_box.clicked.connect(lambda: mode_state.__setitem__("tool", "bbox"))
+        btn_arr.clicked.connect(lambda: mode_state.__setitem__("tool", "arrow"))
+        btn_undo.clicked.connect(_undo)
+        img_lbl.mousePressEvent = _on_press  # type: ignore[method-assign]
+        img_lbl.mouseReleaseEvent = _on_release  # type: ignore[method-assign]
+        btn_push.clicked.connect(dlg.accept)
+        _refresh_preview()
+
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        self._append_log("INFO", "📸 Đang lưu ảnh sạch + chú thích BBox/Mũi tên & đẩy lên GitHub...")
 
         def _worker() -> None:
             from core.autonomous.smart_snapshot import capture_and_archive_snapshot
 
-            res = capture_and_archive_snapshot(frame_bgr, ROOT_DIR, push_git=True, cleanup_local=True)
+            res = capture_and_archive_snapshot(norm, ROOT_DIR, push_git=True, cleanup_local=True, annotation=ann)
             self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
 
         threading.Thread(target=_worker, daemon=True).start()
