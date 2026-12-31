@@ -101,6 +101,7 @@ class _Bridge(QObject):
     chat_reply_ready = Signal(str, object, str)  # session_id, ChatReply | None, err_msg
     roster_updated = Signal(str)  # summary
     autoplay_status = Signal(object)  # status dict
+    snap_preview_ready = Signal(object, object)  # norm_bgr, FrameAnnotation
 
 
 class GameViewportHost(QFrame):
@@ -1605,6 +1606,7 @@ class Reverse1999StudioWindow(QMainWindow):
         self._bridge.chat_reply_ready.connect(self._on_chat_reply_ready)
         self._bridge.roster_updated.connect(self._on_roster_updated)
         self._bridge.autoplay_status.connect(self._on_autoplay_status)
+        self._bridge.snap_preview_ready.connect(self._open_snap_preview_dialog)
 
     # ------------------------------------------------------------------
     # Window Embedding & Auto-Embed
@@ -2716,32 +2718,45 @@ class Reverse1999StudioWindow(QMainWindow):
         self._append_log("INFO", f"Đã đổi thư mục lưu video -> {chosen}")
 
     def _capture_smart_snapshot(self) -> None:
-        try:
-            hwnd = self.embedder.embedded_hwnd
-            if not hwnd:
-                self._append_log("WARN", "Chưa nhúng cửa sổ game để chụp Snapshot.")
-                return
-            self._append_log("INFO", "📸 Đang chụp màn hình & chạy AI phân tích BBox/Mũi tên...")
-            import cv2
-            from core.capture.recorder import _capture_hwnd_bgra
-            from core.autonomous.auto_annotator import ArrowItem, BBoxItem, generate_auto_annotations, render_annotated_frame
+        hwnd = self.embedder.embedded_hwnd
+        if not hwnd:
+            self._append_log("WARN", "Chưa nhúng cửa sổ game để chụp Snapshot.")
+            return
+        self._append_log("INFO", "📸 Đang chụp màn hình & chạy AI phân tích BBox/Mũi tên (chạy ngầm độc lập)...")
 
-            bgra = _capture_hwnd_bgra(hwnd)
-            if bgra is None:
-                self._append_log("WARN", "Không chụp được khung hình cửa sổ game.")
-                return
-            norm = cv2.resize(bgra[:, :, :3].copy(), (1280, 720), interpolation=cv2.INTER_AREA)
+        def _analyze_worker() -> None:
             try:
-                from core.ocr.ocr_engine import OcrEngine
+                import cv2
+                from core.capture.recorder import _capture_hwnd_bgra
+                from core.autonomous.auto_annotator import generate_auto_annotations
 
-                ocr_boxes = OcrEngine().read_boxes(norm)
-            except Exception:
-                ocr_boxes = []
-            ann = generate_auto_annotations(norm, ocr_boxes)
-            self._append_log("INFO", f"📸 AI đã gắn {len(ann.boxes)} BBox & {len(ann.arrows)} mũi tên — mở khung xem trước...")
+                bgra = _capture_hwnd_bgra(hwnd)
+                if bgra is None:
+                    self._append_log("WARN", "Không chụp được khung hình cửa sổ game.")
+                    return
+                norm = cv2.resize(bgra[:, :, :3].copy(), (1280, 720), interpolation=cv2.INTER_AREA)
+                try:
+                    from core.ocr.ocr_engine import OcrEngine
+
+                    ocr_boxes = OcrEngine().read_boxes(norm)
+                except Exception:
+                    ocr_boxes = []
+                ann = generate_auto_annotations(norm, ocr_boxes)
+                self._append_log("INFO", f"📸 AI đã gắn {len(ann.boxes)} BBox & {len(ann.arrows)} mũi tên — mở khung xem trước...")
+                self._bridge.snap_preview_ready.emit(norm, ann)
+            except Exception as exc:
+                self._append_log("ERROR", f"📸 Lỗi Snap→Git: {exc}")
+
+        threading.Thread(target=_analyze_worker, daemon=True).start()
+
+    def _open_snap_preview_dialog(self, norm: Any, ann: Any) -> None:
+        try:
+            import cv2
+            from core.autonomous.auto_annotator import ArrowItem, BBoxItem, render_annotated_frame
 
             dlg = QDialog(self)
             dlg.setWindowTitle("📸 AI Auto-Annotate Snapshot (BBox & Mũi tên)")
+            dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
             dlg.resize(980, 620)
             dlay = QVBoxLayout(dlg)
 
@@ -2806,32 +2821,31 @@ class Reverse1999StudioWindow(QMainWindow):
                     ann.boxes.pop()
                 _refresh_preview()
 
+            def _push_now() -> None:
+                dlg.accept()
+                self._append_log("INFO", "📸 Đang lưu ảnh sạch + chú thích BBox/Mũi tên & đẩy lên GitHub...")
+
+                def _push_worker() -> None:
+                    try:
+                        from core.autonomous.smart_snapshot import capture_and_archive_snapshot
+
+                        res = capture_and_archive_snapshot(norm, ROOT_DIR, push_git=True, cleanup_local=True, annotation=ann)
+                        self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
+                    except Exception as exc:
+                        self._append_log("ERROR", f"📸 Snapshot lỗi không mong đợi: {exc}")
+
+                threading.Thread(target=_push_worker, daemon=True).start()
+
             btn_box.clicked.connect(lambda: mode_state.__setitem__("tool", "bbox"))
             btn_arr.clicked.connect(lambda: mode_state.__setitem__("tool", "arrow"))
             btn_undo.clicked.connect(_undo)
             img_lbl.mousePressEvent = _on_press  # type: ignore[method-assign]
             img_lbl.mouseReleaseEvent = _on_release  # type: ignore[method-assign]
-            btn_push.clicked.connect(dlg.accept)
+            btn_push.clicked.connect(_push_now)
             _refresh_preview()
-
-            if dlg.exec() != QDialog.DialogCode.Accepted:
-                self._append_log("INFO", "📸 Đã hủy lưu Snapshot.")
-                return
-
-            self._append_log("INFO", "📸 Đang lưu ảnh sạch + chú thích BBox/Mũi tên & đẩy lên GitHub...")
-
-            def _worker() -> None:
-                try:
-                    from core.autonomous.smart_snapshot import capture_and_archive_snapshot
-
-                    res = capture_and_archive_snapshot(norm, ROOT_DIR, push_git=True, cleanup_local=True, annotation=ann)
-                    self._append_log("INFO" if res.ok else "ERROR", f"📸 Snapshot [{res.phase}]: {res.message}")
-                except Exception as exc:
-                    self._append_log("ERROR", f"📸 Snapshot lỗi không mong đợi: {exc}")
-
-            threading.Thread(target=_worker, daemon=True).start()
+            dlg.show()
         except Exception as exc:
-            self._append_log("ERROR", f"📸 Lỗi Snap→Git: {exc}")
+            self._append_log("ERROR", f"📸 Lỗi mở khung xem trước: {exc}")
 
     def _archive_latest_clip_to_git(self) -> None:
         clip_path: Path | None = None

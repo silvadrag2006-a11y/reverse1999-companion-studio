@@ -5,12 +5,14 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 _NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
+_GIT_LOCK = threading.Lock()
 
 import cv2
 import numpy as np
@@ -113,38 +115,39 @@ def push_snapshot_to_github(
     rels = [p.relative_to(repo_dir).as_posix() for p in paths if p.exists()]
     if not rels:
         return False, False, "Không có file để push."
-    add_res = _run_git(["add", *rels], cwd=repo_dir)
-    if add_res.returncode != 0:
-        return False, False, f"git add lỗi: {add_res.stderr.strip()}"
+    with _GIT_LOCK:
+        add_res = _run_git(["add", *rels], cwd=repo_dir)
+        if add_res.returncode != 0:
+            return False, False, f"git add lỗi: {add_res.stderr.strip()}"
 
-    cm_res = _run_git(["commit", "-m", f"data(snapshot): archive {phase} ({paths[0].name})"], cwd=repo_dir)
-    if cm_res.returncode != 0:
-        return False, False, f"git commit lỗi: {(cm_res.stderr or cm_res.stdout).strip()}"
+        cm_res = _run_git(["commit", "-m", f"data(snapshot): archive {phase} ({paths[0].name})"], cwd=repo_dir)
+        if cm_res.returncode != 0:
+            return False, False, f"git commit lỗi: {(cm_res.stderr or cm_res.stdout).strip()}"
 
-    push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
-    if push_res.returncode != 0:
-        gh_fix = subprocess.run(
-            ["gh", "auth", "setup-git"],
-            cwd=str(repo_dir),
-            capture_output=True,
-            text=True,
-            creationflags=_NO_WINDOW,
-        )
-        if gh_fix.returncode == 0:
-            push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
+        push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
+        if push_res.returncode != 0:
+            gh_fix = subprocess.run(
+                ["gh", "auth", "setup-git"],
+                cwd=str(repo_dir),
+                capture_output=True,
+                text=True,
+                creationflags=_NO_WINDOW,
+            )
+            if gh_fix.returncode == 0:
+                push_res = _run_git(["push", "origin", "HEAD"], cwd=repo_dir)
 
-    if push_res.returncode != 0:
-        return False, False, _diagnose_git_auth_error(push_res.stderr, repo_dir)
+        if push_res.returncode != 0:
+            return False, False, _diagnose_git_auth_error(push_res.stderr, repo_dir)
 
-    cleaned = False
-    if cleanup_local:
-        existing_rels = [rel for rel, p in zip(rels, paths) if p.exists()]
-        if existing_rels:
-            _run_git(["update-index", "--skip-worktree", *existing_rels], cwd=repo_dir)
-        for p in paths:
-            if p.exists():
-                p.unlink(missing_ok=True)
-        cleaned = True
+        cleaned = False
+        if cleanup_local:
+            existing_rels = [rel for rel, p in zip(rels, paths) if p.exists()]
+            if existing_rels:
+                _run_git(["update-index", "--skip-worktree", *existing_rels], cwd=repo_dir)
+            for p in paths:
+                if p.exists():
+                    p.unlink(missing_ok=True)
+            cleaned = True
 
     return True, cleaned, f"Đã lưu & push {len(rels)} file ('{rels[0]}') lên GitHub" + (" (đã dọn local)" if cleaned else "")
 
