@@ -765,7 +765,7 @@ class IdleMicroTrainer:
         if len(samples) < 12:
             return float(state.get("best_val_acc") or 0.0), False
 
-        # Lock a fixed Golden Benchmark once (>= 4 samples) so accuracy comparisons never drift
+        # Lock a fixed balanced Golden Benchmark once (pos>=4 & neg>=4, or >=24 samples)
         golden_path = self.brain_dir / "golden_val.json"
         if golden_path.is_file():
             try:
@@ -775,11 +775,16 @@ class IdleMicroTrainer:
                 val_set = []
                 train_set = samples
         else:
-            split = max(4, int(len(samples) * 0.8))
-            train_set = samples[:split]
-            val_set = samples[split:]
-            if len(val_set) >= 4:
+            pos = [s for s in samples if float(s.get("y", 0.0)) >= 0.5]
+            neg = [s for s in samples if float(s.get("y", 0.0)) < 0.5]
+            if len(pos) >= 4 and len(neg) >= 4:
+                val_set = pos[:4] + neg[:4]
+                train_set = pos[4:] + neg[4:]
                 _atomic_write_json(golden_path, val_set)
+            else:
+                split = max(4, int(len(samples) * 0.8))
+                train_set = samples[:split]
+                val_set = samples[split:]
 
         if not val_set:
             return float(state.get("best_val_acc") or 0.0), False
