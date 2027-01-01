@@ -55,7 +55,7 @@ def test_idle_trainer_distills_knowledge_clips_and_gates_policy(monkeypatch, tmp
     writer.release()
 
     monkeypatch.setattr("core.autonomous.idle_trainer.sample_cpu_percent", lambda *a, **kw: 12.0)
-    trainer = IdleMicroTrainer(repo_root=tmp_path, cpu_threshold=45.0, is_busy_cb=lambda: False)
+    trainer = IdleMicroTrainer(repo_root=tmp_path, cpu_threshold=45.0, enable_youtube=False, is_busy_cb=lambda: False)
     rep = trainer.run_one_cycle()
 
     assert rep.ok is True
@@ -71,6 +71,10 @@ def test_idle_trainer_distills_knowledge_clips_and_gates_policy(monkeypatch, tmp
     assert (tmp_path / "models" / "idle_brain" / "heartbeat.json").is_file()
     trainer._log("INFO", "heartbeat check")
     assert (tmp_path / "logs" / "idle_trainer.log").is_file()
+
+    # Running again with NO new data must skip redundant training and NOT fake-promote
+    rep2 = trainer.run_one_cycle()
+    assert rep2.policy_promoted is False
 
 
 def test_yt_meta_filter_and_harvest_guards(monkeypatch, tmp_path: Path) -> None:

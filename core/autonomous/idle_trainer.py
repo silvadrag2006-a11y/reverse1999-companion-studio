@@ -303,6 +303,8 @@ class IdleMicroTrainer:
                 "prydwen": {"failures": 0, "cooldown_until": 0.0},
             },
             "best_val_acc": 0.0,
+            "best_val_loss": 999.0,
+            "last_train_sig": "",
             "replay_samples": [],
             "cycles": 0,
         }
@@ -760,12 +762,20 @@ class IdleMicroTrainer:
         return 0, f"{last_err or 'Không tải được video YT'} (thử lại sau)"
 
     def micro_train_policy_with_shadow_gate(self, state: dict[str, Any]) -> tuple[float, bool]:
-        """Train ActionPolicyNN + MultiLayerDecisionBrain using a locked Golden Benchmark."""
+        """Train ActionPolicyNN + MultiLayerDecisionBrain ONLY on new data, gated by strict Balanced Acc + Loss."""
         samples = state.get("replay_samples") or []
         if len(samples) < 12:
             return float(state.get("best_val_acc") or 0.0), False
 
-        # Lock a fixed balanced Golden Benchmark once (pos>=4 & neg>=4, or >=24 samples)
+        # Skip redundant training if replay buffer hasn't changed since last run
+        sig_src = f"{len(samples)}:{samples[-1].get('x')}:{samples[-1].get('y')}"
+        train_sig = hashlib.sha1(sig_src.encode("utf-8")).hexdigest()
+        prev_best = float(state.get("best_val_acc") or 0.0)
+        prev_loss = float(state.get("best_val_loss") if state.get("best_val_loss") is not None else 999.0)
+        if train_sig == state.get("last_train_sig"):
+            return prev_best, False
+
+        # Lock a fixed balanced Golden Benchmark ONLY when both classes have >= 6 samples
         golden_path = self.brain_dir / "golden_val.json"
         if golden_path.is_file():
             try:
@@ -777,22 +787,22 @@ class IdleMicroTrainer:
         else:
             pos = [s for s in samples if float(s.get("y", 0.0)) >= 0.5]
             neg = [s for s in samples if float(s.get("y", 0.0)) < 0.5]
-            if len(pos) >= 4 and len(neg) >= 4:
-                val_set = pos[:4] + neg[:4]
-                train_set = pos[4:] + neg[4:]
+            if len(pos) >= 6 and len(neg) >= 6:
+                val_set = pos[:6] + neg[:6]
+                train_set = pos[6:] + neg[6:]
                 _atomic_write_json(golden_path, val_set)
             else:
                 split = max(4, int(len(samples) * 0.8))
                 train_set = samples[:split]
                 val_set = samples[split:]
 
-        if not val_set:
-            return float(state.get("best_val_acc") or 0.0), False
+        if not val_set or not train_set:
+            return prev_best, False
 
         policy_path = self.brain_dir / "idle_policy_nn.json"
         nn = ActionPolicyNN.load(policy_path) if policy_path.is_file() else ActionPolicyNN()
 
-        # Train 2 tiny micro-epochs on replay buffer
+        # Train 2 micro-epochs on training slice
         for _ in range(2):
             for s in train_set:
                 x = np.asarray(s["x"], dtype=np.float32)
@@ -800,23 +810,48 @@ class IdleMicroTrainer:
                     continue
                 nn.update(x, float(s["y"]))
 
-        # Shadow Benchmark Gate on fixed Golden Benchmark
-        correct = 0
-        total = 0
+        # Evaluate Balanced Accuracy + mean BCE loss on validation slice
+        pos_ok = pos_tot = neg_ok = neg_tot = 0
+        loss_sum = 0.0
+        tot = 0
         for s in val_set:
             x = np.asarray(s["x"], dtype=np.float32)
             if x.shape != (FEATURE_DIM,):
                 continue
-            pred = 1.0 if nn.predict(x) >= 0.5 else 0.0
-            if pred == float(s["y"]):
-                correct += 1
-            total += 1
+            y = float(s["y"])
+            p = max(1e-5, min(1.0 - 1e-5, nn.predict(x)))
+            loss_sum += -(y * float(np.log(p)) + (1.0 - y) * float(np.log(1.0 - p)))
+            pred = 1.0 if p >= 0.5 else 0.0
+            if y >= 0.5:
+                pos_tot += 1
+                if pred == 1.0:
+                    pos_ok += 1
+            else:
+                neg_tot += 1
+                if pred == 0.0:
+                    neg_ok += 1
+            tot += 1
 
-        val_acc = round(correct / max(1, total), 4)
-        prev_best = float(state.get("best_val_acc") or 0.0)
-        if val_acc >= prev_best:
+        if tot == 0:
+            return prev_best, False
+
+        if pos_tot > 0 and neg_tot > 0:
+            val_acc = round(0.5 * ((pos_ok / pos_tot) + (neg_ok / neg_tot)), 4)
+        else:
+            # Single-class slice cannot prove discrimination -> cap at 0.50 until both classes exist
+            raw_acc = (pos_ok + neg_ok) / tot
+            val_acc = round(min(0.5, raw_acc), 4)
+        val_loss = round(loss_sum / tot, 5)
+        state["last_train_sig"] = train_sig
+
+        # Strict promotion: must strictly improve accuracy OR tie accuracy with lower BCE loss
+        improved = (val_acc > prev_best + 1e-4) or (
+            abs(val_acc - prev_best) <= 1e-4 and val_loss < prev_loss - 1e-3
+        )
+        if improved:
             nn.save(policy_path)
             state["best_val_acc"] = val_acc
+            state["best_val_loss"] = val_loss
             # Also gently update MultiLayerDecisionBrain used by AutoPlay
             brain_path = self.repo_root / "games" / "reverse_1999" / "knowledge" / "decision_brain_mlp.json"
             if brain_path.parent.is_dir():
