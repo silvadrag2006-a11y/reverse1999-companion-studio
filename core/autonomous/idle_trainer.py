@@ -374,6 +374,9 @@ class IdleMicroTrainer:
     def distill_character_knowledge(self, state: dict[str, Any]) -> int:
         """Compile character skills & guides into fast O(1) tactical lookup table."""
         sources: list[Path] = []
+        prydwen_skills = self.repo_root / "games" / "reverse_1999" / "knowledge" / "prydwen_skills.json"
+        if prydwen_skills.is_file():
+            sources.append(prydwen_skills)
         cleaned_chars = self.repo_root / "datasets" / "cv_classifier" / "cleaned" / "characters.json"
         if cleaned_chars.is_file():
             sources.append(cleaned_chars)
@@ -398,10 +401,17 @@ class IdleMicroTrainer:
                 pass
 
         tactics: dict[str, dict[str, Any]] = {}
-        if cleaned_chars.is_file():
+        for src_json in (prydwen_skills, cleaned_chars):
+            if not src_json.is_file():
+                continue
             try:
-                raw = json.loads(cleaned_chars.read_text(encoding="utf-8"))
-                items = raw.values() if isinstance(raw, dict) else raw
+                raw = json.loads(src_json.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("characters"), dict):
+                    items = raw["characters"].values()
+                elif isinstance(raw, dict):
+                    items = raw.values()
+                else:
+                    items = raw
                 for ch in items:
                     if not isinstance(ch, dict):
                         continue
@@ -409,7 +419,7 @@ class IdleMicroTrainer:
                     if not slug:
                         continue
                     skills = ch.get("skills") or []
-                    roles = []
+                    roles = list(ch.get("roles") or []) if isinstance(ch.get("roles"), list) else []
                     for sk in skills if isinstance(skills, list) else []:
                         txt = f"{sk.get('name', '')} {sk.get('desc', '')}".lower()
                         if any(k in txt for k in ("heal", "cure", "hp")):
@@ -423,8 +433,9 @@ class IdleMicroTrainer:
                     tactics[slug] = {
                         "name": ch.get("name", slug),
                         "afflatus": ch.get("afflatus", "unknown"),
+                        "dmg_type": ch.get("dmg_type", "unknown"),
                         "rarity": ch.get("rarity", 0),
-                        "roles": sorted(set(roles)) or ["attack"],
+                        "roles": sorted(set(str(r).lower() for r in roles if r)) or ["attack"],
                         "skill_count": len(skills) if isinstance(skills, list) else 0,
                     }
             except Exception:
@@ -655,17 +666,20 @@ class IdleMicroTrainer:
         seen_ids.add(vid)
         state["seen_yt_ids"] = sorted(seen_ids)[-1000:]
 
-        out_mp4 = yt_tmp / f"{vid}.mp4"
+        out_tmpl = yt_tmp / f"{vid}.%(ext)s"
+        out_mp4: Path | None = None
         url = f"https://www.youtube.com/watch?v={vid}"
+        js_args = ["--js-runtimes", "node"] if shutil.which("node") else []
 
         try:
             dl_res = subprocess.run(
                 [
                     sys.executable, "-m", "yt_dlp",
+                    *js_args,
                     "--no-playlist",
-                    "-f", "best[height<=360][ext=mp4]/worst[ext=mp4]",
+                    "-f", "best[height<=480]/worst",
                     "--max-filesize", "45M",
-                    "-o", str(out_mp4),
+                    "-o", str(out_tmpl),
                     url,
                 ],
                 capture_output=True,
@@ -675,7 +689,9 @@ class IdleMicroTrainer:
                 timeout=180,
                 creationflags=_NO_WINDOW,
             )
-            if dl_res.returncode != 0 or not out_mp4.is_file():
+            dl_files = [p for p in yt_tmp.glob(f"{vid}.*") if p.is_file() and p.stat().st_size > 0]
+            out_mp4 = dl_files[0] if dl_files else None
+            if dl_res.returncode != 0 or out_mp4 is None:
                 backoff = min(7200.0, float(state.get("yt_backoff_sec") or self.yt_cooldown_sec) * 2.0)
                 state["yt_backoff_sec"] = backoff
                 state["next_yt_at"] = now + backoff
@@ -737,7 +753,8 @@ class IdleMicroTrainer:
             state["next_yt_at"] = now + self.yt_cooldown_sec
             return 0, f"Lỗi xử lý YT {vid}: {exc}"
         finally:
-            out_mp4.unlink(missing_ok=True)
+            for f in yt_tmp.glob(f"{vid}.*"):
+                f.unlink(missing_ok=True)
 
     def micro_train_policy_with_shadow_gate(self, state: dict[str, Any]) -> tuple[float, bool]:
         """Train ActionPolicyNN + MultiLayerDecisionBrain using a locked Golden Benchmark."""
