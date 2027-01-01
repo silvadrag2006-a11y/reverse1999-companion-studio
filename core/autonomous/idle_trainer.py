@@ -192,7 +192,7 @@ class IdleMicroTrainer:
         cpu_threshold: float = 45.0,
         cycle_sleep_sec: float = 120.0,
         enable_youtube: bool = True,
-        yt_cooldown_sec: float = 900.0,
+        yt_cooldown_sec: float = 300.0,
         min_free_gb: float = 2.0,
         is_busy_cb: Callable[[], bool] | None = None,
         on_log: Callable[[str, str], None] | None = None,
@@ -645,7 +645,7 @@ class IdleMicroTrainer:
             state["next_yt_at"] = now + backoff
             return 0, "YouTube tạm giới hạn/lỗi mạng — tự lùi lịch"
 
-        chosen: dict[str, Any] | None = None
+        candidates: list[dict[str, Any]] = []
         for line in (search_res.stdout or "").splitlines():
             line = line.strip()
             if not line:
@@ -653,108 +653,111 @@ class IdleMicroTrainer:
             try:
                 meta = json.loads(line)
                 if _is_valid_yt_gameplay_meta(meta, seen_ids):
-                    chosen = meta
-                    break
+                    candidates.append(meta)
+                    if len(candidates) >= 3:
+                        break
             except Exception:
                 continue
 
-        if chosen is None:
+        if not candidates:
             state["next_yt_at"] = now + self.yt_cooldown_sec
             return 0, f"Không có video YouTube gameplay mới cho '{query}'"
 
-        vid = str(chosen["id"])
-        seen_ids.add(vid)
-        state["seen_yt_ids"] = sorted(seen_ids)[-1000:]
-
-        out_tmpl = yt_tmp / f"{vid}.%(ext)s"
-        out_mp4: Path | None = None
-        url = f"https://www.youtube.com/watch?v={vid}"
         js_args = ["--js-runtimes", "node"] if shutil.which("node") else []
+        last_err = ""
+        for chosen in candidates:
+            vid = str(chosen["id"])
+            seen_ids.add(vid)
+            state["seen_yt_ids"] = sorted(seen_ids)[-1000:]
 
-        try:
-            dl_res = subprocess.run(
-                [
-                    sys.executable, "-m", "yt_dlp",
-                    *js_args,
-                    "--no-playlist",
-                    "-f", "best[height<=480]/worst",
-                    "--max-filesize", "45M",
-                    "-o", str(out_tmpl),
-                    url,
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=180,
-                creationflags=_NO_WINDOW,
-            )
-            dl_files = [p for p in yt_tmp.glob(f"{vid}.*") if p.is_file() and p.stat().st_size > 0]
-            out_mp4 = dl_files[0] if dl_files else None
-            if dl_res.returncode != 0 or out_mp4 is None:
-                backoff = min(7200.0, float(state.get("yt_backoff_sec") or self.yt_cooldown_sec) * 2.0)
-                state["yt_backoff_sec"] = backoff
-                state["next_yt_at"] = now + backoff
-                return 0, f"Không tải được YT {vid} (tự lùi lịch)"
+            out_tmpl = yt_tmp / f"{vid}.%(ext)s"
+            out_mp4: Path | None = None
+            url = f"https://www.youtube.com/watch?v={vid}"
 
-            # Visual Gameplay Gate + transition extraction + clean keyframe saving
-            cap = cv2.VideoCapture(str(out_mp4))
-            replay_buf: list[dict[str, Any]] = list(state.get("replay_samples") or [])
-            new_samples: list[dict[str, Any]] = []
-            saved_keyframes: list[np.ndarray] = []
-            gameplay_hits = 0
-            checked = 0
-            if cap.isOpened():
-                total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-                step = max(20, total // 14) if total > 0 else 25
-                prev_gray: np.ndarray | None = None
-                idx = 0
-                while len(new_samples) < 14:
-                    ok, frame = cap.read()
-                    if not ok or frame is None:
-                        break
-                    if idx % step == 0:
-                        norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
-                        hand_n = len(detect_hand_cards(norm))
-                        if checked < 8:
-                            checked += 1
-                            if hand_n > 0:
-                                gameplay_hits += 1
-                                if len(saved_keyframes) < 3:
-                                    saved_keyframes.append(norm)
-                        small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
-                        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-                        if prev_gray is not None:
-                            delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
-                            vec = extract_hud_state_features(norm, delta=delta, hand_count=hand_n)
-                            new_samples.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
-                        prev_gray = gray
-                    idx += 1
-                cap.release()
+            try:
+                dl_res = subprocess.run(
+                    [
+                        sys.executable, "-m", "yt_dlp",
+                        *js_args,
+                        "--no-playlist",
+                        "-f", "best[height<=480]/worst",
+                        "--max-filesize", "45M",
+                        "-o", str(out_tmpl),
+                        url,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=180,
+                    creationflags=_NO_WINDOW,
+                )
+                dl_files = [p for p in yt_tmp.glob(f"{vid}.*") if p.is_file() and p.stat().st_size > 0]
+                out_mp4 = dl_files[0] if dl_files else None
+                if dl_res.returncode != 0 or out_mp4 is None:
+                    last_err = f"Không tải được YT {vid}"
+                    continue
 
-            if checked > 0 and (gameplay_hits / float(checked)) < 0.25:
+                # Visual Gameplay Gate + transition extraction + clean keyframe saving
+                cap = cv2.VideoCapture(str(out_mp4))
+                replay_buf: list[dict[str, Any]] = list(state.get("replay_samples") or [])
+                new_samples: list[dict[str, Any]] = []
+                saved_keyframes: list[np.ndarray] = []
+                gameplay_hits = 0
+                checked = 0
+                if cap.isOpened():
+                    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+                    step = max(20, total // 14) if total > 0 else 25
+                    prev_gray: np.ndarray | None = None
+                    idx = 0
+                    while len(new_samples) < 14:
+                        ok, frame = cap.read()
+                        if not ok or frame is None:
+                            break
+                        if idx % step == 0:
+                            norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
+                            hand_n = len(detect_hand_cards(norm))
+                            if checked < 8:
+                                checked += 1
+                                if hand_n > 0:
+                                    gameplay_hits += 1
+                                    if len(saved_keyframes) < 3:
+                                        saved_keyframes.append(norm)
+                            small = cv2.resize(norm, (64, 36), interpolation=cv2.INTER_AREA)
+                            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+                            if prev_gray is not None:
+                                delta = float(np.mean(np.abs(gray.astype(np.float32) - prev_gray.astype(np.float32))))
+                                vec = extract_hud_state_features(norm, delta=delta, hand_count=hand_n)
+                                new_samples.append({"x": vec, "y": 1.0 if delta >= 8.0 else 0.0})
+                            prev_gray = gray
+                        idx += 1
+                    cap.release()
+
+                if checked > 0 and (gameplay_hits / float(checked)) < 0.25:
+                    last_err = f"Bỏ qua YT '{chosen.get('title', vid)[:30]}' (không phải gameplay)"
+                    continue
+
+                if saved_keyframes:
+                    kf_dir = self.repo_root / "datasets" / "cv_classifier" / "yt_frames"
+                    kf_dir.mkdir(parents=True, exist_ok=True)
+                    existing_kf = len(list(kf_dir.glob("*.jpg")))
+                    if existing_kf < 300:
+                        for ki, kf in enumerate(saved_keyframes):
+                            cv2.imwrite(str(kf_dir / f"yt_{vid}_{ki}.jpg"), kf, [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+                replay_buf.extend(new_samples)
+                state["replay_samples"] = replay_buf[-600:]
+                state["yt_backoff_sec"] = self.yt_cooldown_sec
                 state["next_yt_at"] = now + self.yt_cooldown_sec
-                return 0, f"Bỏ qua YT '{chosen.get('title', vid)[:35]}' (không phải gameplay)"
+                return (1 if new_samples else 0), f"Đã học YT '{chosen.get('title', vid)[:40]}' (+{len(new_samples)} mẫu)"
+            except Exception as exc:
+                last_err = f"Lỗi xử lý YT {vid}: {exc}"
+            finally:
+                for f in yt_tmp.glob(f"{vid}.*"):
+                    f.unlink(missing_ok=True)
 
-            if saved_keyframes:
-                kf_dir = self.repo_root / "datasets" / "cv_classifier" / "yt_frames"
-                kf_dir.mkdir(parents=True, exist_ok=True)
-                existing_kf = len(list(kf_dir.glob("*.jpg")))
-                if existing_kf < 300:
-                    for ki, kf in enumerate(saved_keyframes):
-                        cv2.imwrite(str(kf_dir / f"yt_{vid}_{ki}.jpg"), kf, [cv2.IMWRITE_JPEG_QUALITY, 88])
-
-            replay_buf.extend(new_samples)
-            state["replay_samples"] = replay_buf[-600:]
-            state["yt_backoff_sec"] = self.yt_cooldown_sec
-            state["next_yt_at"] = now + self.yt_cooldown_sec
-            return (1 if new_samples else 0), f"Đã học YT '{chosen.get('title', vid)[:40]}' (+{len(new_samples)} mẫu)"
-        except Exception as exc:
-            state["next_yt_at"] = now + self.yt_cooldown_sec
-            return 0, f"Lỗi xử lý YT {vid}: {exc}"
-        finally:
-            for f in yt_tmp.glob(f"{vid}.*"):
-                f.unlink(missing_ok=True)
+        state["next_yt_at"] = now + self.yt_cooldown_sec
+        return 0, f"{last_err or 'Không tải được video YT'} (thử lại sau)"
 
     def micro_train_policy_with_shadow_gate(self, state: dict[str, Any]) -> tuple[float, bool]:
         """Train ActionPolicyNN + MultiLayerDecisionBrain using a locked Golden Benchmark."""
