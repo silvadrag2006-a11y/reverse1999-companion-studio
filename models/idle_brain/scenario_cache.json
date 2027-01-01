@@ -1,0 +1,35 @@
+{
+  "updated_at": 1798816591.4146862,
+  "scenarios": {
+    "bloodtithe_ready": {
+      "condition": "bloodtithe >= max_threshold",
+      "action": "release_ultimate_priority",
+      "reason": "Bloodtithe đạt ngưỡng vàng -> xả Ultimate dồn sát thương"
+    },
+    "low_hp_emergency": {
+      "condition": "team_hp_pct <= 35",
+      "action": "prioritize_heal_or_shield",
+      "reason": "HP đồng minh thấp -> ưu tiên thẻ Heal/Shield để tránh thua"
+    },
+    "counter_aura_detected": {
+      "condition": "enemy_has_counter_or_immune",
+      "action": "switch_target_or_use_buff",
+      "reason": "Địch có phản đòn/miễn nhiễm -> né đánh trực diện, dùng buff/đổi mục tiêu"
+    },
+    "select_skill_target": {
+      "condition": "modal == select_skill_target",
+      "action": "pick_carry_ally_by_portrait",
+      "reason": "Bảng chọn mục tiêu đồng minh -> ưu tiên Carry DPS"
+    },
+    "target_loop_stuck": {
+      "condition": "same_card_and_target_repeated >= 2",
+      "action": "rotate_card_or_probe_salient",
+      "reason": "Thẻ không tiêu thụ -> đổi thẻ khác hoặc dò vùng sáng QTE"
+    },
+    "unknown_qte_modal": {
+      "condition": "unknown_screen_or_ult_cutscene",
+      "action": "probe_salient_and_save_unknown_crop",
+      "reason": "Frame lạ/QTE -> bấm vùng sáng nổi bật & lưu mẫu học bổ sung"
+    }
+  }
+}

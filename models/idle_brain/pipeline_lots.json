@@ -1,0 +1,436 @@
+{
+  "local_batch_1798760296": {
+    "lot_id": "local_batch_1798760296",
+    "source": "local_clips",
+    "stage": "LEARNED",
+    "note": "2 clips",
+    "updated_at": 1798760296.2398372
+  },
+  "yt_cycle_1798761377": {
+    "lot_id": "yt_cycle_1798761377",
+    "source": "youtube",
+    "stage": "FAILED_RETRY",
+    "note": "Không tải được YT xSeRh_xo8WY (tự lùi lịch)",
+    "updated_at": 1798761381.3157313
+  },
+  "failover_1798761501": {
+    "lot_id": "failover_1798761501",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798761501.691284
+  },
+  "failover_1798761621": {
+    "lot_id": "failover_1798761621",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798761622.0205412
+  },
+  "failover_1798761707": {
+    "lot_id": "failover_1798761707",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798761707.7119763
+  },
+  "failover_1798761742": {
+    "lot_id": "failover_1798761742",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798761742.3455136
+  },
+  "failover_1798761862": {
+    "lot_id": "failover_1798761862",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798761862.7239902
+  },
+  "yt_cycle_1798763186": {
+    "lot_id": "yt_cycle_1798763186",
+    "source": "youtube",
+    "stage": "FAILED_RETRY",
+    "note": "Không tải được YT DlCIDfUFMMI (tự lùi lịch)",
+    "updated_at": 1798763190.6018996
+  },
+  "failover_1798763310": {
+    "lot_id": "failover_1798763310",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763311.0185719
+  },
+  "failover_1798763431": {
+    "lot_id": "failover_1798763431",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763431.3657255
+  },
+  "failover_1798763551": {
+    "lot_id": "failover_1798763551",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763551.7169027
+  },
+  "failover_1798763671": {
+    "lot_id": "failover_1798763671",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763672.0846488
+  },
+  "failover_1798763792": {
+    "lot_id": "failover_1798763792",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763792.417519
+  },
+  "failover_1798763912": {
+    "lot_id": "failover_1798763912",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798763912.7545688
+  },
+  "failover_1798764033": {
+    "lot_id": "failover_1798764033",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798764033.12984
+  },
+  "failover_1798764153": {
+    "lot_id": "failover_1798764153",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798764153.4853022
+  },
+  "failover_1798764273": {
+    "lot_id": "failover_1798764273",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798764273.8659558
+  },
+  "yt_cycle_1798766800": {
+    "lot_id": "yt_cycle_1798766800",
+    "source": "youtube",
+    "stage": "FAILED_RETRY",
+    "note": "Không tải được YT qUlL8I7v6pA (tự lùi lịch)",
+    "updated_at": 1798766805.356544
+  },
+  "failover_1798766925": {
+    "lot_id": "failover_1798766925",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798766925.7804394
+  },
+  "failover_1798767046": {
+    "lot_id": "failover_1798767046",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767046.0981839
+  },
+  "failover_1798767166": {
+    "lot_id": "failover_1798767166",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767166.4419663
+  },
+  "failover_1798767286": {
+    "lot_id": "failover_1798767286",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767286.8498716
+  },
+  "failover_1798767407": {
+    "lot_id": "failover_1798767407",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767407.178713
+  },
+  "failover_1798767527": {
+    "lot_id": "failover_1798767527",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767527.5107446
+  },
+  "failover_1798767647": {
+    "lot_id": "failover_1798767647",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767647.9390395
+  },
+  "failover_1798767768": {
+    "lot_id": "failover_1798767768",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767768.2712889
+  },
+  "failover_1798767888": {
+    "lot_id": "failover_1798767888",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798767888.600756
+  },
+  "failover_1798768008": {
+    "lot_id": "failover_1798768008",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798768009.0230982
+  },
+  "failover_1798768129": {
+    "lot_id": "failover_1798768129",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798768129.3296905
+  },
+  "failover_1798768249": {
+    "lot_id": "failover_1798768249",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798768249.6667051
+  },
+  "failover_1798768369": {
+    "lot_id": "failover_1798768369",
+    "source": "prydwen_or_local",
+    "stage": "LEARNED",
+    "note": "YouTube tạm nghỉ -> chuyển dự phòng sang nguồn Prydwen/Local",
+    "updated_at": 1798768370.0516753
+  },
+  "yt_cycle_1798768410": {
+    "lot_id": "yt_cycle_1798768410",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT '[Reverse: 1999 ] Reveries 400M-2 Ms. New' (+14 mẫu)",
+    "updated_at": 1798768427.607878
+  },
+  "yt_cycle_1798768810": {
+    "lot_id": "yt_cycle_1798768810",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'NAUTIKA ROTATION WITH MEDPOC, BETTER THA' (+14 mẫu)",
+    "updated_at": 1798768830.8701258
+  },
+  "yt_cycle_1798769191": {
+    "lot_id": "yt_cycle_1798769191",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 CN - EVELYN TRIAL: Gamepla' (+14 mẫu)",
+    "updated_at": 1798769211.752198
+  },
+  "yt_cycle_1798769572": {
+    "lot_id": "yt_cycle_1798769572",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT '[ Reverse 1999 ] Mane's Bulletin - Glory' (+11 mẫu)",
+    "updated_at": 1798769628.0490336
+  },
+  "yt_cycle_1798769989": {
+    "lot_id": "yt_cycle_1798769989",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'LIMBO STAGE 5 ~ 7 FULL RUN in Reverse: 1' (+14 mẫu)",
+    "updated_at": 1798770005.2749162
+  },
+  "yt_cycle_1798770366": {
+    "lot_id": "yt_cycle_1798770366",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Mercuria Euphoria + Beryl Rank-Up - 500m' (+14 mẫu)",
+    "updated_at": 1798770388.067736
+  },
+  "yt_cycle_1798770749": {
+    "lot_id": "yt_cycle_1798770749",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 CN - NAUTIKA & MEDICINE PO' (+14 mẫu)",
+    "updated_at": 1798770766.5867863
+  },
+  "yt_cycle_1798771853": {
+    "lot_id": "yt_cycle_1798771853",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'LIMBO STAGE 5 ~ 7 FULL RUN in Reverse: 1' (+14 mẫu)",
+    "updated_at": 1798771869.2168338
+  },
+  "yt_cycle_1798772230": {
+    "lot_id": "yt_cycle_1798772230",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 - Reveries 260m' (+14 mẫu)",
+    "updated_at": 1798772253.47268
+  },
+  "yt_cycle_1798772614": {
+    "lot_id": "yt_cycle_1798772614",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 CN - NAUTIKA & FATUTU TEST' (+13 mẫu)",
+    "updated_at": 1798772641.1977026
+  },
+  "yt_cycle_1798773729": {
+    "lot_id": "yt_cycle_1798773729",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'NO DAMAGE RECEIVE AND NO HEALER NEEDED [' (+14 mẫu)",
+    "updated_at": 1798773742.253247
+  },
+  "yt_cycle_1798774103": {
+    "lot_id": "yt_cycle_1798774103",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'No Pickles + R10 ONLY - Reveries 350M-1 ' (+11 mẫu)",
+    "updated_at": 1798774128.9245129
+  },
+  "yt_cycle_1798774853": {
+    "lot_id": "yt_cycle_1798774853",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 CN - DRAKE TRIAL: Gameplay' (+14 mẫu)",
+    "updated_at": 1798774872.3060975
+  },
+  "yt_cycle_1798775233": {
+    "lot_id": "yt_cycle_1798775233",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Mane's Bulletin: Caterpillar of Destruct' (+10 mẫu)",
+    "updated_at": 1798775255.187099
+  },
+  "yt_cycle_1798775616": {
+    "lot_id": "yt_cycle_1798775616",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'LIMBO STAGE 5 ~ 7 FULL RUN in Reverse: 1' (+14 mẫu)",
+    "updated_at": 1798775629.6366785
+  },
+  "yt_cycle_1798777444": {
+    "lot_id": "yt_cycle_1798777444",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse 1999 2.8 Limbo 7: Click Squad | ' (+10 mẫu)",
+    "updated_at": 1798777468.1824105
+  },
+  "yt_cycle_1798777829": {
+    "lot_id": "yt_cycle_1798777829",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'REVERIES BATHYAL ZONE 290M | EZIO SHOWCA' (+14 mẫu)",
+    "updated_at": 1798777839.158459
+  },
+  "yt_cycle_1798780743": {
+    "lot_id": "yt_cycle_1798780743",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Mane's Bulletin - Joint Reports: Insatia' (+12 mẫu)",
+    "updated_at": 1798780762.722443
+  },
+  "yt_cycle_1798781123": {
+    "lot_id": "yt_cycle_1798781123",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'LIMBO STAGE 5 ~ 7 FULL RUN in Reverse: 1' (+14 mẫu)",
+    "updated_at": 1798781140.5191565
+  },
+  "yt_cycle_1798781501": {
+    "lot_id": "yt_cycle_1798781501",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 - Reveries 270m' (+14 mẫu)",
+    "updated_at": 1798781516.280998
+  },
+  "yt_cycle_1798782240": {
+    "lot_id": "yt_cycle_1798782240",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'ALEPH.EXE | Reverse: 1999' (+14 mẫu)",
+    "updated_at": 1798782259.9991817
+  },
+  "yt_cycle_1798782984": {
+    "lot_id": "yt_cycle_1798782984",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Lucy P5 Solo Limbo 6-2; 3 Turns Clear | ' (+14 mẫu)",
+    "updated_at": 1798782997.3731031
+  },
+  "yt_cycle_1798803037": {
+    "lot_id": "yt_cycle_1798803037",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reveries 450M-2 Hadal Zone - Impromptu |' (+14 mẫu)",
+    "updated_at": 1798803066.8513138
+  },
+  "yt_cycle_1798803428": {
+    "lot_id": "yt_cycle_1798803428",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT '[Reverse: 1999] MAXED NAUTIKA DESTROYS 3' (+14 mẫu)",
+    "updated_at": 1798803440.5821192
+  },
+  "yt_cycle_1798803801": {
+    "lot_id": "yt_cycle_1798803801",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Charon Gameplay Trial | Reverse: 1999' (+14 mẫu)",
+    "updated_at": 1798803834.2020237
+  },
+  "yt_cycle_1798804923": {
+    "lot_id": "yt_cycle_1798804923",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'You're Using The WRONG PSYCHUBE on Beryl' (+14 mẫu)",
+    "updated_at": 1798804941.4560435
+  },
+  "yt_cycle_1798805665": {
+    "lot_id": "yt_cycle_1798805665",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Perchta Gameplay Trial + P0 | Reverse: 1' (+14 mẫu)",
+    "updated_at": 1798805687.9123049
+  },
+  "yt_cycle_1798806049": {
+    "lot_id": "yt_cycle_1798806049",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'Reverse: 1999 Mane's Bulletin 102M Enigm' (+13 mẫu)",
+    "updated_at": 1798806066.4921813
+  },
+  "yt_cycle_1798806791": {
+    "lot_id": "yt_cycle_1798806791",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT 'P1 Igor Clearing Reveries 500M-4 with Fl' (+11 mẫu)",
+    "updated_at": 1798806822.133045
+  },
+  "yt_cycle_1798814096": {
+    "lot_id": "yt_cycle_1798814096",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT '[Reverse: 1999 ] Reveries 400M-2 Rabuska' (+14 mẫu)",
+    "updated_at": 1798814127.2535198
+  },
+  "yt_cycle_1798816306": {
+    "lot_id": "yt_cycle_1798816306",
+    "source": "youtube",
+    "stage": "PURGED",
+    "note": "Đã học YT '[Reverse: 1999] Nautika P5, Sentinel, Se' (+14 mẫu)",
+    "updated_at": 1798816350.6193686
+  }
+}

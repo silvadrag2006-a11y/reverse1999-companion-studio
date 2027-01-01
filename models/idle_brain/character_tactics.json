@@ -1,0 +1,1527 @@
+{
+  "updated_at": 1798768570.0844812,
+  "characters": {
+    "37": {
+      "name": "37",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "6": {
+      "name": "6",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "a-knight": {
+      "name": "A Knight",
+      "afflatus": "Spirit",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "aleph": {
+      "name": "Aleph",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "alexios": {
+      "name": "Alexios",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "alien-t": {
+      "name": "aliEn T",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "an-an-lee": {
+      "name": "An-an Lee",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "anjo-nala": {
+      "name": "Anjo Nala",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "apple": {
+      "name": "APPLe",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "argus": {
+      "name": "Argus",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "avgust": {
+      "name": "Avgust",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "baby-blue": {
+      "name": "Baby Blue",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "balloon-party": {
+      "name": "Balloon Party",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "barbara": {
+      "name": "Barbara",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "barcarola": {
+      "name": "Barcarola",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "beryl": {
+      "name": "Beryl",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "bette": {
+      "name": "Bette",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "bkornblume": {
+      "name": "Bkornblume",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "blonney": {
+      "name": "Blonney",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "brimley": {
+      "name": "Brimley",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "brume": {
+      "name": "Brume",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "buddy-fairchild": {
+      "name": "Buddy Fairchild",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": 5,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "bunny-bunny": {
+      "name": "Bunny Bunny",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "centurion": {
+      "name": "Centurion",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "charlie": {
+      "name": "Charlie",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "charon": {
+      "name": "Charon",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "cheng-heguang": {
+      "name": "Cheng Heguang",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "click": {
+      "name": "Click",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "coppelia": {
+      "name": "Coppélia",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "cornerstone": {
+      "name": "Cornerstone",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "corvus": {
+      "name": "Corvus",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "cristallo": {
+      "name": "Cristallo",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "darley-clatter": {
+      "name": "Darley Clatter",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "desert-flannel": {
+      "name": "Desert Flannel",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "diggers": {
+      "name": "Diggers",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "dikke": {
+      "name": "Dikke",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "door": {
+      "name": "Door",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "drake": {
+      "name": "Drake",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "druvis-iii": {
+      "name": "Druvis III",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "eagle": {
+      "name": "Eagle",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 5
+    },
+    "enigma": {
+      "name": "Enigma",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "erick": {
+      "name": "Erick",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 5
+    },
+    "eternity": {
+      "name": "Eternity",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "evelyn": {
+      "name": "Evelyn",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "everecho": {
+      "name": "Everecho",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "ezio-auditore": {
+      "name": "Ezio Auditore",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "ezra-theodore": {
+      "name": "Ezra Theodore",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "fatutu": {
+      "name": "Fatutu",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "flutterpage": {
+      "name": "Flutterpage",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "getian": {
+      "name": "Getian",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "glyndwr": {
+      "name": "Glyndŵr",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "hedone": {
+      "name": "Hedone",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "hissabeth": {
+      "name": "Hissabeth",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "horropedia": {
+      "name": "Horropedia",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "attack"
+      ],
+      "skill_count": 6
+    },
+    "huntsworn-lilya": {
+      "name": "Huntsworn Lilya",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": 4,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "igor": {
+      "name": "Igor",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "isolde": {
+      "name": "Isolde",
+      "afflatus": "Spirit",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "j": {
+      "name": "J",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "jessica": {
+      "name": "Jessica",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "jiu-niangzi": {
+      "name": "Jiu Niangzi",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "john-titor": {
+      "name": "John Titor",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "kaalaa-baunaa": {
+      "name": "Kaalaa Baunaa",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": 5,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "kakania": {
+      "name": "Kakania",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "kanjira": {
+      "name": "Kanjira",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "kassandra": {
+      "name": "Kassandra",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "kiperina": {
+      "name": "Kiperina",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "la-source": {
+      "name": "La Source",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "leilani": {
+      "name": "Leilani",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "liang-yue": {
+      "name": "Liang Yue",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 5
+    },
+    "lilya": {
+      "name": "Lilya",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "loggerhead": {
+      "name": "Loggerhead",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "lopera": {
+      "name": "Lopera",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "lorelei": {
+      "name": "Lorelei",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "lorentz-butterfly": {
+      "name": "Lorentz Butterfly",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "lucy": {
+      "name": "Lucy",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "marcus": {
+      "name": "Marcus",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "marsha": {
+      "name": "Marsha",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "matilda": {
+      "name": "Matilda",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "medicine-pocket": {
+      "name": "Medicine Pocket",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "melania": {
+      "name": "Melania",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "attack"
+      ],
+      "skill_count": 6
+    },
+    "mercuria": {
+      "name": "Mercuria",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "mesmer-jr": {
+      "name": "Mesmer Jr.",
+      "afflatus": "Intellect",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "moldir": {
+      "name": "Moldir",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "mondlicht": {
+      "name": "Mondlicht",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "mr-duncan": {
+      "name": "Mr. Duncan",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": 6,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "ms-moissan": {
+      "name": "Ms. Moissan",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "ms-newbabel": {
+      "name": "Ms. NewBabel",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "ms-radio": {
+      "name": "Ms. Radio",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "ms-stranger": {
+      "name": "Ms. Stranger",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "name-day": {
+      "name": "Name Day",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "narcissus": {
+      "name": "Narcissus",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "nautika": {
+      "name": "Nautika",
+      "afflatus": "Spirit",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "necrologist": {
+      "name": "Necrologist",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "nick-bottom": {
+      "name": "Nick Bottom",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "noire": {
+      "name": "Noire",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "nora": {
+      "name": "NORA",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "oliver-fog": {
+      "name": "Oliver Fog",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "onion": {
+      "name": "ONiON",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "paper-heron": {
+      "name": "Paper Heron",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "pavia": {
+      "name": "Pavia",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "perchta": {
+      "name": "Perchta",
+      "afflatus": "Star",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "pickles": {
+      "name": "Pickles",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "pioneer": {
+      "name": "Pioneer",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "poltergeist": {
+      "name": "Poltergeist",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "rabies": {
+      "name": "Rabies",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "ramona": {
+      "name": "Ramona",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "recoleta": {
+      "name": "Recoleta",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "reed": {
+      "name": "Reed",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "regulus": {
+      "name": "Regulus",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "rhiannon": {
+      "name": "Rhiannon",
+      "afflatus": "Beast",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "rubuska": {
+      "name": "Rubuska",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "satsuki": {
+      "name": "Satsuki",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "semmelweis": {
+      "name": "Semmelweis",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "sentinel": {
+      "name": "Sentinel",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "bloodtithe",
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "shamane": {
+      "name": "Shamane",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "silverwing-eagle": {
+      "name": "Silverwing Eagle",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "sonetto": {
+      "name": "Sonetto",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "sotheby": {
+      "name": "Sotheby",
+      "afflatus": "Plant",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "spathodea": {
+      "name": "Spathodea",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "sputnik": {
+      "name": "Sputnik",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "sweetheart": {
+      "name": "Sweetheart",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "tennant": {
+      "name": "Tennant",
+      "afflatus": "Beast",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "the-fool": {
+      "name": "The Fool",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "the-twins": {
+      "name": "The Twins",
+      "afflatus": "Mineral",
+      "dmg_type": "Reality",
+      "rarity": 4,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "tooth-fairy": {
+      "name": "Tooth Fairy",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "ttt": {
+      "name": "TTT",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "tuesday": {
+      "name": "Tuesday",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "twins-sleep": {
+      "name": "Twins Sleep",
+      "afflatus": "Spirit",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 5
+    },
+    "ulrich": {
+      "name": "Ulrich",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "buff"
+      ],
+      "skill_count": 6
+    },
+    "ulu": {
+      "name": "Ulu",
+      "afflatus": "Mineral",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "vila": {
+      "name": "Vila",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "heal"
+      ],
+      "skill_count": 6
+    },
+    "voyager": {
+      "name": "Voyager",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "white-rum": {
+      "name": "White Rum",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": null,
+      "roles": [
+        "attack"
+      ],
+      "skill_count": 5
+    },
+    "willow": {
+      "name": "Willow",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "windsong": {
+      "name": "Windsong",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff"
+      ],
+      "skill_count": 6
+    },
+    "winter": {
+      "name": "Зима",
+      "afflatus": "Plant",
+      "dmg_type": "Mental",
+      "rarity": 3,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 5
+    },
+    "x": {
+      "name": "X",
+      "afflatus": "Intellect",
+      "dmg_type": "Reality",
+      "rarity": 3,
+      "roles": [
+        "attack"
+      ],
+      "skill_count": 6
+    },
+    "yenisei": {
+      "name": "Yenisei",
+      "afflatus": "Star",
+      "dmg_type": "Mental",
+      "rarity": null,
+      "roles": [
+        "buff",
+        "debuff",
+        "heal"
+      ],
+      "skill_count": 6
+    }
+  }
+}
