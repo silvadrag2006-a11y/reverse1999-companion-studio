@@ -1,5 +1,5 @@
 {
-  "updated_at": 1798816591.4146862,
+  "updated_at": 1798816711.7330904,
   "scenarios": {
     "bloodtithe_ready": {
       "condition": "bloodtithe >= max_threshold",

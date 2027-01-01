@@ -41,8 +41,8 @@
     "wMTHASVkbz0",
     "xSeRh_xo8WY"
   ],
-  "yt_query_idx": 0,
-  "next_yt_at": 1798816607.0123806,
+  "yt_query_idx": 1,
+  "next_yt_at": 1798817011.8229692,
   "yt_backoff_sec": 300.0,
   "source_health": {
     "youtube": {
@@ -8512,7 +8512,7 @@
       "y": 1.0
     }
   ],
-  "cycles": 313,
+  "cycles": 314,
   "best_val_loss": 0.00042,
   "last_train_sig": "ebbefceae38fb29f5ae7dd6ba552763767c48149"
 }
