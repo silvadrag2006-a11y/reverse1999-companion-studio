@@ -36,6 +36,7 @@ import cv2
 import numpy as np
 
 from .action_policy_nn import FEATURE_DIM, ActionPolicyNN
+from .auto_annotator import generate_auto_annotations, is_clean_gameplay_frame
 from .card_vision import detect_hand_cards
 from .decision_core import FEATURE_DIM as BRAIN_FEATURE_DIM, MultiLayerDecisionBrain
 from .ui_graph import compute_dhash, hamming_distance
@@ -733,10 +734,11 @@ class IdleMicroTrainer:
                             break
                         if idx % step == 0:
                             norm = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
-                            hand_n = len(detect_hand_cards(norm))
+                            clean_ok, _ = is_clean_gameplay_frame(norm)
+                            hand_n = len(detect_hand_cards(norm)) if clean_ok else 0
                             if checked < 8:
                                 checked += 1
-                                if hand_n > 0:
+                                if clean_ok and hand_n > 0:
                                     gameplay_hits += 1
                                     if len(saved_keyframes) < 3:
                                         saved_keyframes.append(norm)
@@ -760,7 +762,13 @@ class IdleMicroTrainer:
                     existing_kf = len(list(kf_dir.glob("*.jpg")))
                     if existing_kf < 300:
                         for ki, kf in enumerate(saved_keyframes):
-                            cv2.imwrite(str(kf_dir / f"yt_{vid}_{ki}.jpg"), kf, [cv2.IMWRITE_JPEG_QUALITY, 88])
+                            out_jpg = kf_dir / f"yt_{vid}_{ki}.jpg"
+                            cv2.imwrite(str(out_jpg), kf, [cv2.IMWRITE_JPEG_QUALITY, 88])
+                            ann = generate_auto_annotations(kf, [])
+                            out_jpg.with_suffix(".json").write_text(
+                                json.dumps(ann.to_dict(), ensure_ascii=False, indent=2),
+                                encoding="utf-8",
+                            )
 
                 replay_buf.extend(new_samples)
                 state["replay_samples"] = replay_buf[-600:]
