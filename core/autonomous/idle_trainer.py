@@ -859,9 +859,9 @@ class IdleMicroTrainer:
         val_loss = round(loss_sum / tot, 5)
         state["last_train_sig"] = train_sig
 
-        # Strict promotion: must strictly improve accuracy OR tie accuracy with lower BCE loss
+        # Strict promotion: must strictly improve accuracy OR tie accuracy with >=2% lower BCE loss
         improved = (val_acc > prev_best + 1e-4) or (
-            abs(val_acc - prev_best) <= 1e-4 and val_loss < prev_loss - 1e-3
+            abs(val_acc - prev_best) <= 1e-4 and val_loss < prev_loss * 0.98
         )
         if improved:
             nn.save(policy_path)
