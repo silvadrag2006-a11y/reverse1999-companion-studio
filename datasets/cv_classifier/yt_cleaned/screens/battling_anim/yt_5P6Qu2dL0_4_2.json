@@ -1,0 +1,65 @@
+{
+  "phase": "battling_anim",
+  "reason": "HUD chọn bài chưa hiện (đang chiếu animation) — chờ lượt mới",
+  "width": 1280,
+  "height": 720,
+  "boxes": [
+    {
+      "x1": 584,
+      "y1": 554,
+      "x2": 656,
+      "y2": 686,
+      "label": "#3:Card2 1*",
+      "kind": "card",
+      "yolo": [
+        0.48438,
+        0.86111,
+        0.05625,
+        0.18333
+      ]
+    },
+    {
+      "x1": 664,
+      "y1": 554,
+      "x2": 736,
+      "y2": 686,
+      "label": "#4:Card3 1*",
+      "kind": "card",
+      "yolo": [
+        0.54688,
+        0.86111,
+        0.05625,
+        0.18333
+      ]
+    },
+    {
+      "x1": 641,
+      "y1": 359,
+      "x2": 883,
+      "y2": 395,
+      "label": "ui:At the start of the ",
+      "kind": "ui_button",
+      "yolo": [
+        0.59531,
+        0.52361,
+        0.18906,
+        0.05
+      ]
+    },
+    {
+      "x1": 575,
+      "y1": 622,
+      "x2": 716,
+      "y2": 667,
+      "label": "ui:Confirm",
+      "kind": "ui_button",
+      "yolo": [
+        0.5043,
+        0.89514,
+        0.11016,
+        0.0625
+      ]
+    }
+  ],
+  "arrows": []
+}

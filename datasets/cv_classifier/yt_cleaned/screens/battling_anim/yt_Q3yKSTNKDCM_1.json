@@ -1,0 +1,37 @@
+{
+  "phase": "battling_anim",
+  "reason": "HUD chọn bài chưa hiện (đang chiếu animation) — chờ lượt mới",
+  "width": 1280,
+  "height": 720,
+  "boxes": [
+    {
+      "x1": 998,
+      "y1": 556,
+      "x2": 1054,
+      "y2": 688,
+      "label": "#1:Lorelei 1*",
+      "kind": "card",
+      "yolo": [
+        0.80156,
+        0.86389,
+        0.04375,
+        0.18333
+      ]
+    },
+    {
+      "x1": 1060,
+      "y1": 556,
+      "x2": 1116,
+      "y2": 688,
+      "label": "#2:Card1 1*",
+      "kind": "card",
+      "yolo": [
+        0.85,
+        0.86389,
+        0.04375,
+        0.18333
+      ]
+    }
+  ],
+  "arrows": []
+}

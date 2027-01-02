@@ -1,0 +1,32 @@
+{
+  "phase": "combat",
+  "reason": "[Bloodtithe] Lorelei: Lorelei buff ★1 (0→8/64) [Calc=1.4 Prop=+0.6 Risk=+0.0 Pred=+1.4 Guess=+0.3]",
+  "width": 1280,
+  "height": 720,
+  "boxes": [
+    {
+      "x1": 466,
+      "y1": 556,
+      "x2": 538,
+      "y2": 688,
+      "label": "#1:Lorelei 1*",
+      "kind": "card",
+      "yolo": [
+        0.39219,
+        0.86389,
+        0.05625,
+        0.18333
+      ]
+    }
+  ],
+  "arrows": [
+    {
+      "x1": 502,
+      "y1": 622,
+      "x2": 502,
+      "y2": 482,
+      "label": "CardSlot-1",
+      "kind": "ai"
+    }
+  ]
+}
