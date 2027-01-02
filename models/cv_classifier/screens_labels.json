@@ -1,7 +1,9 @@
 [
+  "battling_anim",
   "combat",
   "combat_choice",
   "defeat",
   "lobby",
-  "popup"
+  "popup",
+  "stage_prep"
 ]
